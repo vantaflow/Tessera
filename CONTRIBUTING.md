@@ -295,11 +295,20 @@ namespace KBA.CoreUtilities.Extensions
 
 Feel free to open an issue with the `question` label if you have any questions about contributing.
 
+- 📧 [GitHub Issues](https://github.com/vantaflow/KBACoreUtilities/issues)
+- 💼 [LinkedIn - Vanta Flow](https://www.github.com/vantaflow/)
+
 ## Recognition
 
 Contributors will be recognized in:
 - GitHub contributors page
 - Release notes
 - Project documentation
+
+## Maintainer
+
+**Vanta Flow**
+- GitHub: [@vantaflow](https://github.com/vantaflow)
+- LinkedIn: [Vanta Flow](https://www.github.com/vantaflow/)
 
 Thank you for contributing to KBA.CoreUtilities! 🚀
