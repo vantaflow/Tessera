@@ -8,18 +8,18 @@
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
     <PackageId>KBA.CoreUtilities</PackageId>
     <PackageVersion>1.3.3</PackageVersion>
-    <Authors>Vanta Flow</Authors>
+    <Authors>vantaflow</Authors>
     <Title>KBA Core Utilities - Complete Enterprise .NET Toolkit</Title>
     <Description>The most comprehensive multi-target .NET utility library (.NET 6.0/7.0/8.0) for enterprise applications. Includes 500+ methods: TaskExtensions (async/await helpers with timeout, retry, fire-and-forget), ReflectionUtils (property/method invocation, mapping, attributes), PerformanceUtils (profiling, caching, benchmarking), ConfigurationExtensions (typed config access, validation), plus all previous features: StringExtensions, CollectionExtensions, ObjectExtensions, ValidationUtils (IBAN, credit cards), CryptographyUtils (AES/RSA), FileUtils, DateTimeUtils, SerializationUtils, 200+ countries/currencies. Perfect for FinTech, enterprise, microservices, and modern .NET applications. 
 
-Author: Vanta Flow - https://www.github.com/vantaflow/
+Author: vantaflow - https://www.github.com/vantaflow/
 GitHub: https://github.com/vantaflow/KBACoreUtilities
 Issues: https://github.com/vantaflow/KBACoreUtilities/issues</Description>
     <PackageTags>kba;utilities;financial;fintech;mobile-money;emv;qr-code;payment;country;phone;currency;validation;serialization;json;xml;api;rest;soap;datetime;decimal;string;africa;uemoa;cemac;iso4217;iso3166;e164;barcode;worldwide;international;iban;credit-card;bic;swift;vat;encryption;aes;rsa;cryptography;hash;signature;file;compression;mime;extensions;string-extensions;collection-extensions;linq;multi-targeting;net6;net7;net8;task;async;await;reflection;performance;caching;profiling;configuration;enterprise</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
-    <Copyright>Copyright © Vanta Flow 2025</Copyright>
-    <Company>Vanta Flow</Company>
+    <Copyright>Copyright © vantaflow 2025</Copyright>
+    <Company>vantaflow</Company>
     <Product>KBA Core Utilities</Product>
     <AssemblyVersion>1.3.3.0</AssemblyVersion>
     <FileVersion>1.3.3.0</FileVersion>
@@ -36,7 +36,7 @@ Issues: https://github.com/vantaflow/KBACoreUtilities/issues</Description>
       Version 1.3.2:
       - Added GitHub repository URL to NuGet package
       - Added project URL linking to GitHub
-      - Updated author information (Vanta Flow)
+      - Updated author information (vantaflow)
       - Added LinkedIn profile link
       - Enhanced package metadata with repository information
       
