@@ -293,7 +293,7 @@ Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md)
 
 ## 📞 Support
 
-- 📧 **Issues**: [GitHub Issues](https://github.com/vantaflow/KBACoreUtilities/issues)
+- 📧 **Issues**: [GitHub Issues](https://github.com/vantaflow/Tessera/issues)
 - 📦 **NuGet**: [Package Page](https://www.nuget.org/packages/KBA.CoreUtilities/)
 - 📖 **Documentation**: See [README](./KBA.CoreUtilities/README.md)
 
@@ -316,7 +316,7 @@ Developed and maintained by **vantaflow**
 
 - GitHub: [@vantaflow](https://github.com/vantaflow)
 - GitHub: [vantaflow](https://github.com/vantaflow)
-- Issues: [Report an issue](https://github.com/vantaflow/KBACoreUtilities/issues)
+- Issues: [Report an issue](https://github.com/vantaflow/Tessera/issues)
 
 ## 📊 Stats
 

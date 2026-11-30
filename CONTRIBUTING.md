@@ -295,7 +295,7 @@ namespace KBA.CoreUtilities.Extensions
 
 Feel free to open an issue with the `question` label if you have any questions about contributing.
 
-- 📧 [GitHub Issues](https://github.com/vantaflow/KBACoreUtilities/issues)
+- 📧 [GitHub Issues](https://github.com/vantaflow/Tessera/issues)
 - 💼 [GitHub - vantaflow](https://github.com/vantaflow)
 
 ## Recognition
