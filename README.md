@@ -315,7 +315,7 @@ If you find this library useful, please consider giving it a star ⭐
 Developed and maintained by **vantaflow**
 
 - GitHub: [@vantaflow](https://github.com/vantaflow)
-- LinkedIn: [vantaflow](https://www.github.com/vantaflow/)
+- GitHub: [vantaflow](https://github.com/vantaflow)
 - Issues: [Report an issue](https://github.com/vantaflow/KBACoreUtilities/issues)
 
 ## 📊 Stats
