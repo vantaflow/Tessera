@@ -17,6 +17,11 @@ api.kalyxo.cc {
 		@page {
 			expression `{err.status_code} in [502, 503, 504]`
 			header Accept *text/html*
+			# Page absente : la réponse JSON prend le relais. Sinon l'erreur échoue à son tour, et tout part au journal.
+			file {
+				root /srv/www-tessera
+				try_files /arret.html
+			}
 		}
 		handle @page {
 			root * /srv/www-tessera

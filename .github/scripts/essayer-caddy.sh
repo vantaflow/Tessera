@@ -42,9 +42,10 @@ verifier "le site témoin, lui, écrit tout" grep -q 'remote_ip.*jeton=TEMOIN' "
 
 # Même si la page d'arrêt manque
 mv "$essai/site/arret.html" "$essai/site/ailleurs.html"
-curl --silent --max-time 20 --output /dev/null -H 'Accept: text/html' "$adresse/compte/connexion?jeton=${jeton}2"
+curl --silent --max-time 20 -H 'Accept: text/html' "$adresse/compte/connexion?jeton=${jeton}2" > "$essai/json"
 mv "$essai/site/ailleurs.html" "$essai/site/arret.html"
 sleep 1
+verifier "sans page d'arrêt, la réponse est en JSON" grep -q '"code":"unavailable"' "$essai/json"
 verifier "sans page d'arrêt, le jeton n'est toujours pas au journal" absent "$jeton"
 
 # Le service revient pendant l'attente : l'appel aboutit
