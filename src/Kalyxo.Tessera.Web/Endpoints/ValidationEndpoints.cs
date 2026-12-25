@@ -26,10 +26,33 @@ internal static class ValidationEndpoints
 
     public static void MapValidation(this RouteGroupBuilder api)
     {
-        api.MapPost("/iban/validate", ValidateIban);
-        api.MapPost("/bic/validate", ValidateBic);
-        api.MapPost("/vat/validate", ValidateVatNumber);
-        api.MapPost("/phone/parse", ParsePhone);
+        api.MapPost("/iban/validate", ValidateIban).Documented<IbanResponse>(new RouteDoc(
+            "Validate an IBAN",
+            "Checks the country, the length, the structure and the check digits. reason is format, country, length, structure or checksum. inRegistry is false for the 22 countries, such as Morocco or Senegal, that use IBANs without being in the official registry. A valid IBAN may still belong to no account.",
+            "/v1/iban/validate",
+            """{"iban":"FR14 2004 1010 0505 0001 3M02 606"}""",
+            """{"valid":true,"reason":null,"countryCode":"FR","inRegistry":true,"formatted":"FR14 2004 1010 0505 0001 3M02 606"}"""));
+
+        api.MapPost("/bic/validate", ValidateBic).Documented<BicResponse>(new RouteDoc(
+            "Validate a BIC",
+            "Checks the form (8 or 11 characters) and the country. reason is format or country. The bank itself is not looked up.",
+            "/v1/bic/validate",
+            """{"bic":"BNPAFRPPXXX"}""",
+            """{"valid":true,"reason":null,"countryCode":"FR"}"""));
+
+        api.MapPost("/vat/validate", ValidateVatNumber).Documented<VatNumberResponse>(new RouteDoc(
+            "Validate a VAT number",
+            "European Union and United Kingdom. countryCode is only needed when the number has no two-letter prefix. checkDigitVerified is false when only the format could be checked. reason is country or invalid. The number is not looked up in VIES: it may belong to no company.",
+            "/v1/vat/validate",
+            """{"vatNumber":"FR40303265045"}""",
+            """{"valid":true,"reason":null,"countryCode":"FR","checkDigitVerified":true}"""));
+
+        api.MapPost("/phone/parse", ParsePhone).Documented<PhoneResponse>(new RouteDoc(
+            "Parse a phone number",
+            "All countries. countryCode is only needed for a number without its international prefix. reason is format, country, length or invalid; the three written forms are then null.",
+            "/v1/phone/parse",
+            """{"number":"77 123 45 67","countryCode":"SN"}""",
+            """{"valid":true,"reason":null,"countryCode":"SN","e164":"+221771234567","national":"77 123 45 67","international":"+221 77 123 45 67","type":"mobile"}"""));
     }
 
     private static IbanResponse ValidateIban(IbanRequest request)

@@ -35,6 +35,13 @@ internal static class Input
 
     public static string Write(decimal number) => number.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>Écrit un montant avec ce nombre exact de décimales. Le montant est déjà arrondi : rien n'est perdu ici.</summary>
+    public static string Write(decimal number, int decimals)
+    {
+        // « -0.00 » n'est pas un montant
+        return (number == 0 ? 0m : number).ToString("F" + decimals, CultureInfo.InvariantCulture);
+    }
+
     public static int Between(int value, int min, int max, string field)
     {
         return value >= min && value <= max ? value : throw new InvalidInputException(field, $"A number from {min} to {max} is expected.");

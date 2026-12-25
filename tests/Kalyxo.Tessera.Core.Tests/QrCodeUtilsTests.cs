@@ -76,4 +76,28 @@ public class QrCodeUtilsTests
     {
         Assert.Equal(description, QrCodeUtils.GetCurrencyDescription(code));
     }
+
+    [Theory]
+    [InlineData(300, 300)]
+    [InlineData(512, 512)]
+    [InlineData(1000, 400)]
+    public void GenerateQrCode_tient_dans_la_taille_demandee(int largeur, int hauteur)
+    {
+        foreach (var longueur in new[] { 10, 100, 1000 })
+        {
+            var image = QrCodeUtils.GenerateQrCode(new string('a', longueur), largeur, hauteur);
+            int Entier(int position) => (image[position] << 24) | (image[position + 1] << 16) | (image[position + 2] << 8) | image[position + 3];
+
+            // Un nombre entier de pixels par carré : l'image est au plus de la taille demandée, et jamais moins de la moitié.
+            Assert.InRange(Entier(16), Math.Min(largeur, hauteur) / 2, Math.Min(largeur, hauteur));
+            Assert.Equal(Entier(16), Entier(20));
+        }
+    }
+
+    [Fact]
+    public void GenerateQrCode_refuse_une_taille_trop_petite_pour_le_texte()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => QrCodeUtils.GenerateQrCode(new string('a', 1000), 50, 50));
+        Assert.Throws<ArgumentOutOfRangeException>(() => QrCodeUtils.GenerateQrCode("a", 0, 300));
+    }
 }

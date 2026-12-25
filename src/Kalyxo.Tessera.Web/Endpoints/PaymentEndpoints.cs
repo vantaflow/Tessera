@@ -8,16 +8,19 @@ public sealed record QrRequest(
     string MerchantName, string MerchantCity, string CountryCode, string Currency, MerchantAccount MerchantAccount,
     string? Amount = null, string CategoryCode = "0000", string? Mode = null, bool Image = false);
 
-public sealed record QrResponse(string Payload, string MerchantName, string MerchantCity, string? Amount, string Mode, string? Png);
+public sealed record QrResponse(string Payload, string MerchantName, string MerchantCity, string? Amount, string? Mode, string? Png);
 
 public sealed record QrParseRequest(string Payload);
+
+/// <param name="Id">Null quand le code ne nomme pas le bénéficiaire.</param>
+public sealed record QrAccount(string Guid, string? Id);
 
 public sealed record QrTip(string Kind, string? Value);
 
 public sealed record QrParseResponse(
     bool Valid, string? Reason, string? MerchantName = null, string? MerchantCity = null, string? CountryCode = null,
-    string? Currency = null, string? Amount = null, MerchantAccount? MerchantAccount = null, string? CategoryCode = null,
-    string? Mode = null, QrTip? Tip = null);
+    string? Currency = null, string? Amount = null, QrAccount? MerchantAccount = null, string? CategoryCode = null,
+    string? Mode = null, QrTip? Tip = null, string? AdditionalData = null);
 
 public sealed record RoundRequest(string Amount, int Decimals);
 
@@ -33,6 +36,7 @@ internal static class PaymentEndpoints
     private const int MaxTextLength = 200;
     private const int MaxPayloadLength = 512;
     private const int ImageSize = 512;
+    private const decimal MaxAmount = 1_000_000_000_000_000m;
     private const string Static = "11";
     private const string Dynamic = "12";
 
@@ -50,10 +54,33 @@ internal static class PaymentEndpoints
 
     public static void MapPayments(this RouteGroupBuilder api)
     {
-        api.MapPost("/emv-qr", CreateQr);
-        api.MapPost("/emv-qr/parse", ParseQr);
-        api.MapPost("/amounts/round", Round);
-        api.MapPost("/amounts/vat", BreakDownVat);
+        api.MapPost("/emv-qr", CreateQr).Documented<QrResponse>(new RouteDoc(
+            "Create a payment QR code",
+            "EMVCo merchant-presented format. merchantAccount comes from your payment network. Leave amount out to let the payer choose. An amount more precise than its currency is refused, never rounded. Name and city are written in plain ASCII and returned as written. mode is static (can be paid several times) or dynamic (one payment); by default dynamic when there is an amount. With \"image\": true, png holds a PNG image in base64, 512 pixels wide at most.",
+            "/v1/emv-qr",
+            """{"merchantName":"Café Élégant","merchantCity":"Dakar","countryCode":"SN","currency":"XOF","amount":"1000","merchantAccount":{"guid":"com.example","id":"M-001"}}""",
+            """{"payload": "00020101021229240011com.example0105M-001520400005303952540410005802SN5912Cafe Elegant6005Dakar630429EA", "merchantName": "Cafe Elegant", "merchantCity": "Dakar", "amount": "1000", "mode": "dynamic", "png": null}"""));
+
+        api.MapPost("/emv-qr/parse", ParseQr).Documented<QrParseResponse>(new RouteDoc(
+            "Read a payment QR code",
+            "Give the text of the code, not its image. reason is format, truncated, checksum or currency (unknown). When tip is not null, the payer owes more than amount: prompt asks for a tip, fixed adds value, percentage adds value percent. merchantAccount is null for a card-scheme account, and its id is null when the code does not name the merchant: do not pay without checking it. When the code has several accounts, the first one is returned. additionalData is the raw reference data (invoice number...).",
+            "/v1/emv-qr/parse",
+            """{"payload": "00020101021229240011com.example0105M-001520400005303952540410005802SN5912Cafe Elegant6005Dakar630429EA"}""",
+            """{"valid": true, "reason": null, "merchantName": "Cafe Elegant", "merchantCity": "Dakar", "countryCode": "SN", "currency": "XOF", "amount": "1000", "merchantAccount": {"guid": "com.example", "id": "M-001"}, "categoryCode": "0000", "mode": "dynamic", "tip": null, "additionalData": null}"""));
+
+        api.MapPost("/amounts/round", Round).Documented<RoundResponse>(new RouteDoc(
+            "Round an amount",
+            "0 to 4 decimals; the answer always has as many as asked. Midpoints are rounded away from zero: 2.345 gives 2.35.",
+            "/v1/amounts/round",
+            """{"amount":"2.345","decimals":2}""",
+            """{"amount":"2.35"}"""));
+
+        api.MapPost("/amounts/vat", BreakDownVat).Documented<VatResponse>(new RouteDoc(
+            "Compute VAT",
+            "net + vat always equals gross. The amount given is kept as it is; one more precise than decimals is refused. Set amountIncludesVat to true when the amount is the gross amount. The rate is yours: Tessera does not know the rate of a product.",
+            "/v1/amounts/vat",
+            """{"amount":"1000","rate":"19.25","decimals":0}""",
+            """{"net":"1000","vat":"193","gross":"1193"}"""));
     }
 
     private static QrResponse CreateQr(QrRequest request)
@@ -112,16 +139,38 @@ internal static class PaymentEndpoints
         if (data == null)
             return new QrParseResponse(false, error.ToString().ToLowerInvariant());
 
+        // Sans devise connue, le montant ne veut rien dire
+        var currency = Currencies.Find(data.CurrencyCode);
+        if (currency == null)
+            return new QrParseResponse(false, "currency");
+
         var hasAccount = !string.IsNullOrEmpty(data.MerchantGuid);
         return new QrParseResponse(true, null, data.MerchantName, data.MerchantCity, data.CountryCode,
-            Currencies.Find(data.CurrencyCode)?.Code ?? data.CurrencyCode, AmountOf(data),
-            hasAccount ? new MerchantAccount(data.MerchantGuid, data.MerchantIdentifier) : null,
-            data.MerchantCategoryCode, ModeOf(data), TipOf(data));
+            currency.Code, AmountOf(data), hasAccount ? new QrAccount(data.MerchantGuid, NullIfEmpty(data.MerchantIdentifier)) : null,
+            data.MerchantCategoryCode, ModeOf(data), TipOf(data), NullIfEmpty(data.AdditionalData));
     }
 
-    private static string? AmountOf(EmvPaymentData data) => data.Amount == 0 ? null : Input.Write(data.Amount);
+    // Sans décimales pour un montant entier, comme dans le code ; sinon avec toutes celles de la devise
+    private static string? AmountOf(EmvPaymentData data)
+    {
+        if (data.Amount == 0)
+            return null;
 
-    private static string ModeOf(EmvPaymentData data) => data.PointOfInitiationMethod == Dynamic ? "dynamic" : "static";
+        var isWhole = decimal.Truncate(data.Amount) == data.Amount;
+        return Input.Write(data.Amount, isWhole ? 0 : EmvQrCode.CurrencyDecimals(data.CurrencyCode));
+    }
+
+    private static string? ModeOf(EmvPaymentData data)
+    {
+        return data.PointOfInitiationMethod switch
+        {
+            Dynamic => "dynamic",
+            Static => "static",
+            _ => null
+        };
+    }
+
+    private static string? NullIfEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
     private static QrTip? TipOf(EmvPaymentData data)
     {
@@ -137,7 +186,11 @@ internal static class PaymentEndpoints
     private static RoundResponse Round(RoundRequest request)
     {
         var amount = Input.Number(request.Amount, "amount");
-        return new RoundResponse(Input.Write(DecimalUtils.RoundToDecimalPlaces(amount, Input.Between(request.Decimals, 0, 4, "decimals"))));
+        if (Math.Abs(amount) >= MaxAmount)
+            throw new InvalidInputException("amount", "The amount must be below 10^15.");
+
+        var decimals = Input.Between(request.Decimals, 0, 4, "decimals");
+        return new RoundResponse(Input.Write(DecimalUtils.RoundToDecimalPlaces(amount, decimals), decimals));
     }
 
     private static VatResponse BreakDownVat(VatRequest request)
@@ -147,7 +200,8 @@ internal static class PaymentEndpoints
         try
         {
             var detail = DecimalUtils.BreakDownVat(amount, rate, request.Decimals, request.AmountIncludesVat);
-            return new VatResponse(Input.Write(detail.Net), Input.Write(detail.Vat), Input.Write(detail.Gross));
+            return new VatResponse(
+                Input.Write(detail.Net, request.Decimals), Input.Write(detail.Vat, request.Decimals), Input.Write(detail.Gross, request.Decimals));
         }
         catch (ArgumentException exception)
         {

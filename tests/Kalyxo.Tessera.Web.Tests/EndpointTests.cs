@@ -135,7 +135,7 @@ public sealed class EndpointTests : IAsyncLifetime
         Assert.Equal(texte, LireImage(Convert.FromBase64String((string)cree["png"]!)));
         await Attendre("emv-qr/parse", JsonSerializer.Serialize(new { payload = texte }),
             "{\"valid\":true,\"reason\":null,\"merchantName\":\"Cafe Elegant\",\"merchantCity\":\"Thies\",\"countryCode\":\"SN\",\"currency\":\"XOF\"," +
-            "\"amount\":\"1000\",\"merchantAccount\":{\"guid\":\"sn.exemple\",\"id\":\"M-001\"},\"categoryCode\":\"0000\",\"mode\":\"dynamic\",\"tip\":null}");
+            "\"amount\":\"1000\",\"merchantAccount\":{\"guid\":\"sn.exemple\",\"id\":\"M-001\"},\"categoryCode\":\"0000\",\"mode\":\"dynamic\",\"tip\":null,\"additionalData\":null}");
     }
 
     [Fact]
@@ -204,6 +204,10 @@ public sealed class EndpointTests : IAsyncLifetime
     [InlineData("amounts/round", "{\"amount\":\"2.345\",\"decimals\":2}", "{\"amount\":\"2.35\"}")]
     [InlineData("amounts/round", "{\"amount\":\"-2.345\",\"decimals\":2}", "{\"amount\":\"-2.35\"}")]
     [InlineData("amounts/round", "{\"amount\":\"2.5\",\"decimals\":0}", "{\"amount\":\"3\"}")]
+    [InlineData("amounts/round", "{\"amount\":\"2.5\",\"decimals\":2}", "{\"amount\":\"2.50\"}")]
+    [InlineData("amounts/round", "{\"amount\":\"-0.001\",\"decimals\":2}", "{\"amount\":\"0.00\"}")]
+    [InlineData("amounts/vat", "{\"amount\":\"1000.00\",\"rate\":\"20\",\"decimals\":0}", "{\"net\":\"1000\",\"vat\":\"200\",\"gross\":\"1200\"}")]
+    [InlineData("amounts/vat", "{\"amount\":\"10\",\"rate\":\"20\",\"decimals\":2}", "{\"net\":\"10.00\",\"vat\":\"2.00\",\"gross\":\"12.00\"}")]
     [InlineData("amounts/vat", "{\"amount\":\"1000\",\"rate\":\"19.25\",\"decimals\":0}", "{\"net\":\"1000\",\"vat\":\"193\",\"gross\":\"1193\"}")]
     [InlineData("amounts/vat", "{\"amount\":\"1193\",\"rate\":\"19.25\",\"decimals\":0,\"amountIncludesVat\":true}", "{\"net\":\"1000\",\"vat\":\"193\",\"gross\":\"1193\"}")]
     [InlineData("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1}", "{\"date\":\"2026-12-28\"}")]
@@ -226,6 +230,7 @@ public sealed class EndpointTests : IAsyncLifetime
     [InlineData("phone/parse", "{\"number\":\"1\",\"countryCode\":\"FRA\"}", "countryCode")]
     [InlineData("amounts/round", "{\"amount\":\"1\",\"decimals\":5}", "decimals")]
     [InlineData("amounts/round", "{\"amount\":\"\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/round", "{\"amount\":\"1000000000000000\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\".5\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\"1.2.3\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\"--1\",\"decimals\":2}", "amount")]
@@ -318,6 +323,8 @@ public sealed class EndpointTests : IAsyncLifetime
         int Entier(int position) => (png[position] << 24) | (png[position + 1] << 16) | (png[position + 2] << 8) | png[position + 3];
         var (largeur, hauteur) = (Entier(16), Entier(20));
         Assert.Equal(1, png[24]);
+        Assert.InRange(largeur, 256, 512);
+        Assert.Equal(largeur, hauteur);
 
         using var donnees = new MemoryStream();
         for (var i = 8; i < png.Length;)
@@ -342,5 +349,89 @@ public sealed class EndpointTests : IAsyncLifetime
 
         var source = new RGBLuminanceSource(gris, largeur, hauteur, RGBLuminanceSource.BitmapFormat.Gray8);
         return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source))).Text;
+    }
+
+    private async Task<JsonNode> LireQr(string champs, string compte = "29080004ABCD", string methode = "010211", string devise = "952")
+    {
+        var debut = "000201" + methode + compte + "520459995303" + devise + champs + "5802SN5908Boutique6005Dakar6304";
+        return (await Envoyer("emv-qr/parse", JsonSerializer.Serialize(new { payload = debut + EmvQrCode.Checksum(debut) }))).Corps;
+    }
+
+    [Fact]
+    public async Task Un_QR_lu_dit_tout_ce_qui_change_le_paiement()
+    {
+        var pourboire = await LireQr("54041000550201");
+        Assert.Equal(("prompt", null), ((string?)pourboire["tip"]!["kind"], (string?)pourboire["tip"]!["value"]));
+        var pourcentage = await LireQr("5404100055020357043.25");
+        Assert.Equal(("percentage", "3.25"), ((string?)pourcentage["tip"]!["kind"], (string?)pourcentage["tip"]!["value"]));
+
+        // Bénéficiaire incomplet : rien n'est inventé.
+        Assert.Equal("ABCD", (string?)pourboire["merchantAccount"]!["guid"]);
+        Assert.Null(pourboire["merchantAccount"]!["id"]);
+        Assert.Null((await LireQr("", compte: "0204ABCD"))["merchantAccount"]);
+
+        Assert.Null(pourboire["additionalData"]);
+        Assert.Null((await LireQr("", methode: ""))["mode"]);
+        Assert.Equal(("TND", "1.250"), ((string?)(await LireQr("54051.250", devise: "788"))["currency"], (string?)(await LireQr("54051.250", devise: "788"))["amount"]));
+        Assert.Equal("12.50", (string?)(await LireQr("540412.5", devise: "978"))["amount"]);
+
+        var inconnue = await LireQr("54041000", devise: "999");
+        Assert.Equal((false, "currency"), ((bool)inconnue["valid"]!, (string?)inconnue["reason"]));
+        Assert.Null(inconnue["amount"]);
+    }
+
+    [Fact]
+    public async Task La_reference_de_facture_d_un_QR_est_rendue()
+    {
+        var debut = "00020101021129080004ABCD5204599953039525802SN5908Boutique6005Dakar62080104F-426304";
+
+        var (_, corps) = await Envoyer("emv-qr/parse", JsonSerializer.Serialize(new { payload = debut + EmvQrCode.Checksum(debut) }));
+
+        Assert.Equal("0104F-42", (string?)corps["additionalData"]);
+    }
+
+    [Fact]
+    public async Task Tous_les_fuseaux_du_systeme_se_convertissent_meme_a_des_dates_anciennes()
+    {
+        var fuseaux = TimeZoneInfo.GetSystemTimeZones().Where(zone => zone.HasIanaId).Select(zone => zone.Id).ToList();
+        Assert.True(fuseaux.Count > 300);
+        string[] dates = ["1900-01-01T12:00:00", "1911-03-10T12:00:00", "1950-07-01T12:00:00", "2200-12-31T12:00:00"];
+
+        // Midi existe partout sauf dans quelques rares changements : seul un 500 serait un défaut.
+        var erreurs = new List<string>();
+        foreach (var paquet in fuseaux.SelectMany(zone => dates.Select(date => (zone, date))).Chunk(200))
+        {
+            var statuts = await Task.WhenAll(paquet.Select(async cas =>
+                (cas, (await Envoyer("time/convert", JsonSerializer.Serialize(new { dateTime = cas.date, from = cas.zone, to = "Europe/Paris" }))).Statut)));
+            erreurs.AddRange(statuts.Where(s => s.Statut != HttpStatusCode.OK).Select(s => $"{s.cas} {s.Statut}"));
+        }
+
+        Assert.Empty(erreurs);
+    }
+
+    [Theory]
+    [InlineData("Europe//Paris")]
+    [InlineData("Europe/Paris/")]
+    [InlineData("posix/Europe/Paris")]
+    [InlineData("right/Europe/Paris")]
+    [InlineData("localtime")]
+    [InlineData("posixrules")]
+    public Task Une_autre_ecriture_du_meme_fuseau_est_refusee(string fuseau)
+    {
+        return Refuser("time/convert", JsonSerializer.Serialize(new { dateTime = "2026-12-25T14:30:00", from = "UTC", to = fuseau }), "to");
+    }
+
+    [Theory]
+    [InlineData("iban/validate", "{\"iban\":\"\\ud800\"}")]
+    [InlineData("iban/validate", "{\"\\ud800\":\"a\"}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"\\ud800\\u0000\"}")]
+    [InlineData("phone/parse", "{\"number\":\"\\ud800\"}")]
+    [InlineData("emv-qr/parse", "{\"payload\":\"\\ud800\"}")]
+    [InlineData("time/convert", "{\"dateTime\":\"\\ud800\",\"from\":\"\\ud800\",\"to\":\"UTC\"}")]
+    public async Task Un_texte_Unicode_invalide_ne_fait_jamais_une_erreur_500(string route, string demande)
+    {
+        var (statut, corps) = await Envoyer(route, demande);
+
+        Assert.True(statut == HttpStatusCode.BadRequest || (bool?)corps["valid"] == false, $"{statut} {corps.ToJsonString()}");
     }
 }

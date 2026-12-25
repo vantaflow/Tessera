@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -26,6 +27,13 @@ public sealed class TestServer : IAsyncDisposable
     public string DatabasePath => Path.Combine(_directory, "comptes.db");
 
     public TesseraOptions Options => new(_directory, "http://127.0.0.1:0");
+
+    /// <summary>Routes documentées.</summary>
+    public IReadOnlyList<(string Method, string Pattern, RouteDoc Doc)> Routes => _app.Services.GetRequiredService<EndpointDataSource>().Documented();
+
+    /// <summary>Toutes les routes du service, sous la forme « MÉTHODE /chemin ».</summary>
+    public IEnumerable<string> AllRoutes => _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        .Select(route => route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods[0] + " " + route.RoutePattern.RawText);
 
     public ApiKeys Keys => _app.Services.GetRequiredService<ApiKeys>();
 

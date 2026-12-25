@@ -20,14 +20,22 @@ namespace Kalyxo.Tessera.Core.Utilities
         #region QR Code Generation
 
         /// <summary>
-        /// Generates QR code as byte array (PNG format)
+        /// Generates a QR code as a square PNG image that fits in the given size. A module takes a whole number of pixels,
+        /// so the image can be a little smaller than asked.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The size is too small for the length of the text.</exception>
         public static byte[] GenerateQrCode(string text, int width, int height, ErrorCorrectionLevel errorCorrectionLevel = ErrorCorrectionLevel.M)
         {
             using var qrGenerator = new QRCodeGenerator();
             var qrCodeData = qrGenerator.CreateQrCode(text, ConvertToQrCoderECCLevel(errorCorrectionLevel));
             using var qrCode = new PngByteQRCode(qrCodeData);
-            return qrCode.GetGraphic(width);
+
+            // The library expects the size of one module, not the size of the image
+            var pixelsPerModule = Math.Min(width, height) / qrCodeData.ModuleMatrix.Count;
+            if (pixelsPerModule < 1)
+                throw new ArgumentOutOfRangeException(nameof(width), "The image is too small for this text.");
+
+            return qrCode.GetGraphic(pixelsPerModule);
         }
 
         /// <summary>

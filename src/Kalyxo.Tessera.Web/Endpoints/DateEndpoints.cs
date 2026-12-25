@@ -27,9 +27,26 @@ internal static class DateEndpoints
 
     public static void MapDates(this RouteGroupBuilder api)
     {
-        api.MapPost("/business-days/add", Add);
-        api.MapPost("/business-days/count", Count);
-        api.MapPost("/time/convert", ConvertTime);
+        api.MapPost("/business-days/add", Add).Documented<AddDaysResponse>(new RouteDoc(
+            "Add business days",
+            "days goes from -10000 to 10000. Rest days are Saturday and Sunday unless restDays is given. Tessera does not know public holidays: give them in holidays (366 at most).",
+            "/v1/business-days/add",
+            """{"date":"2026-12-24","days":1,"holidays":["2026-12-25"]}""",
+            """{"date":"2026-12-28"}"""));
+
+        api.MapPost("/business-days/count", Count).Documented<CountDaysResponse>(new RouteDoc(
+            "Count business days",
+            "From start, included, to end, excluded. Negative when end is before start. restDays and holidays work as above.",
+            "/v1/business-days/count",
+            """{"start":"2026-12-21","end":"2026-12-28","holidays":["2026-12-25"]}""",
+            """{"days":4}"""));
+
+        api.MapPost("/time/convert", ConvertTime).Documented<ConvertTimeResponse>(new RouteDoc(
+            "Convert a time to another zone",
+            "Zones are IANA names. A time skipped when clocks move forward is refused. When clocks move back, a time exists twice: the first one is used and ambiguous is true.",
+            "/v1/time/convert",
+            """{"dateTime":"2026-12-25T14:30:00","from":"Europe/Paris","to":"Asia/Kolkata"}""",
+            """{"dateTime":"2026-12-25T19:00:00","offset":"+05:30","utc":"2026-12-25T13:30:00Z","ambiguous":false}"""));
     }
 
     private static AddDaysResponse Add(AddDaysRequest request)
@@ -128,11 +145,14 @@ internal static class DateEndpoints
                 : throw new InvalidInputException(field, "A date from 1900-01-01 to 2200-12-31 is expected.");
     }
 
-    // Le nom sert à lire un fichier du système : seuls les caractères des identifiants IANA passent, et ni « .. » ni « / » en tête
+    // Le nom sert à lire un fichier du système, et .NET garde chaque nom trouvé en mémoire : une seule écriture par fuseau
+    // est donc acceptée (ni « Europe//Paris », ni « posix/Europe/Paris »), et aucun « . » ne passe
     private static TimeZoneInfo ReadZone(string id, string field)
     {
+        var parts = id.Split('/');
         var isSafe = id.Length is > 0 and <= 64 && char.IsAsciiLetter(id[0])
-            && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '_' or '-' or '+');
+            && parts.All(part => part.Length > 0 && part.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '+'))
+            && parts[0] is not ("posix" or "right" or "localtime" or "posixrules");
         return isSafe && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId
             ? zone
             : throw new InvalidInputException(field, "An IANA time zone is expected, such as \"Africa/Dakar\".");

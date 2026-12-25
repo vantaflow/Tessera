@@ -43,6 +43,7 @@ public static class TesseraApp
 
         builder.Services.AddRouting();
         builder.Services.AddKeyRateLimiter();
+        builder.Services.AddRouteDocs();
         builder.Services.AddProblemDetails();
         builder.Services.Configure<RouteHandlerOptions>(routes => routes.ThrowOnBadRequest = true);
         builder.Services.ConfigureHttpJsonOptions(json =>
@@ -71,7 +72,9 @@ public static class TesseraApp
         app.UseApiKeys();
         app.UseRateLimiter();
 
-        app.MapGet("/health", Health);
+        app.MapGet("/health", Health).ExcludeFromDescription();
+        app.MapOpenApi("/openapi/{documentName}.json");
+        app.MapDocsPage();
         var api = app.MapGroup("/v1");
         api.MapValidation();
         api.MapReference();

@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round only their result. The rate used to be rounded first: 19.25 % was applied as 19 % without
   decimals, and 1193 including VAT gave 1003 instead of 1000.
 
+- QR code images have the size asked for. The size used to be applied to each module: asking for 512
+  pixels gave an image of more than 20,000 pixels.
 - `IsValidIban` checks the country, the length and the structure, not only the check digits. The 22
   countries that issue IBANs without being in the official registry (Morocco, Algeria, most of West
   and Central Africa...) are accepted.
