@@ -78,21 +78,6 @@ namespace KBA.CoreUtilities.Utilities
             return string.Empty;
         }
 
-        /// <summary>
-        /// French VAT: 11 digits, the first two being the key
-        /// (12 + 3 × (SIREN mod 97)) mod 97 of the nine-digit SIREN that follows
-        /// </summary>
-        private static bool IsValidFrenchVatKey(string number)
-        {
-            if (number.Length != 11 || !number.All(c => c >= '0' && c <= '9'))
-                return false;
-
-            var key = (number[0] - '0') * 10 + (number[1] - '0');
-            var siren = number.Substring(2);
-
-            return key == (12 + 3 * Mod97(siren)) % 97;
-        }
-
         private static int Mod97(string number)
         {
             var remainder = 0;
@@ -126,26 +111,7 @@ namespace KBA.CoreUtilities.Utilities
             if (cardNumber.Length < 13 || cardNumber.Length > 19)
                 return false;
 
-            // Luhn algorithm
-            var sum = 0;
-            var alternate = false;
-
-            for (var i = cardNumber.Length - 1; i >= 0; i--)
-            {
-                var digit = cardNumber[i] - '0';
-
-                if (alternate)
-                {
-                    digit *= 2;
-                    if (digit > 9)
-                        digit -= 9;
-                }
-
-                sum += digit;
-                alternate = !alternate;
-            }
-
-            return sum % 10 == 0;
+            return VatRules.IsValidLuhn(cardNumber);
         }
 
         /// <summary>
@@ -272,7 +238,9 @@ namespace KBA.CoreUtilities.Utilities
         #region VAT Number Validation
 
         /// <summary>
-        /// Validates a European VAT number
+        /// Validates the VAT number of an EU member state or of the United Kingdom:
+        /// format, and check digit for the countries listed in <see cref="VatRules"/>.
+        /// Any other country code returns false.
         /// </summary>
         public static bool IsValidVatNumber(string vatNumber, string countryCode = null)
         {
@@ -282,6 +250,7 @@ namespace KBA.CoreUtilities.Utilities
             vatNumber = vatNumber.Replace(" ", "").Replace("-", "").Replace(".", "").ToUpperInvariant();
 
             var hasPrefix = vatNumber.Length >= 2 && char.IsLetter(vatNumber[0]) && char.IsLetter(vatNumber[1]);
+            var prefix = hasPrefix ? VatRules.NormalizeCountry(vatNumber.Substring(0, 2)) : null;
 
             if (string.IsNullOrWhiteSpace(countryCode))
             {
@@ -289,71 +258,21 @@ namespace KBA.CoreUtilities.Utilities
                 if (!hasPrefix)
                     return false;
 
-                countryCode = vatNumber.Substring(0, 2);
+                countryCode = prefix;
                 vatNumber = vatNumber.Substring(2);
             }
             else
             {
-                countryCode = countryCode.Trim().ToUpperInvariant();
+                countryCode = VatRules.NormalizeCountry(countryCode.Trim().ToUpperInvariant());
 
                 // The prefix is removed only when it matches the country code;
                 // a prefix from another country is left in place and fails the format check
-                if (hasPrefix && vatNumber.StartsWith(countryCode, StringComparison.Ordinal))
+                if (hasPrefix && prefix == countryCode)
                     vatNumber = vatNumber.Substring(2);
             }
 
-            // Basic format validation by country
-            switch (countryCode)
-            {
-                case "FR": // France: FR + 2-digit key + 9-digit SIREN
-                    return IsValidFrenchVatKey(vatNumber);
-                
-                case "DE": // Germany: DE + 9 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{9}$");
-                
-                case "ES": // Spain: ES + letter/digit + 7-8 digits + letter/digit
-                    return Regex.IsMatch(vatNumber, @"^[A-Z0-9]\d{7,8}[A-Z0-9]$");
-                
-                case "IT": // Italy: IT + 11 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{11}$");
-                
-                case "GB": // UK: GB + 9 or 12 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{9}$") || Regex.IsMatch(vatNumber, @"^\d{12}$");
-                
-                case "BE": // Belgium: BE + 10 digits (starting with 0 or 1)
-                    return Regex.IsMatch(vatNumber, @"^[01]\d{9}$");
-                
-                case "NL": // Netherlands: NL + 9 digits + B + 2 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{9}B\d{2}$");
-                
-                case "PT": // Portugal: PT + 9 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{9}$");
-                
-                case "AT": // Austria: AT + U + 8 digits
-                    return Regex.IsMatch(vatNumber, @"^U\d{8}$");
-                
-                case "SE": // Sweden: SE + 12 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{12}$");
-                
-                case "DK": // Denmark: DK + 8 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{8}$");
-                
-                case "FI": // Finland: FI + 8 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{8}$");
-                
-                case "IE": // Ireland: IE + 7 digits + letter or 7 digits + letter + letter/digit
-                    return Regex.IsMatch(vatNumber, @"^\d{7}[A-Z]$") || Regex.IsMatch(vatNumber, @"^\d{7}[A-Z][A-Z0-9]$");
-                
-                case "LU": // Luxembourg: LU + 8 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{8}$");
-                
-                case "PL": // Poland: PL + 10 digits
-                    return Regex.IsMatch(vatNumber, @"^\d{10}$");
-                
-                default:
-                    // For other countries, just check if it contains digits
-                    return vatNumber.Any(char.IsDigit);
-            }
+            // Format and, where the rule is known, check digit of the country; unknown country: false
+            return VatRules.IsValid(countryCode, vatNumber);
         }
 
         #endregion

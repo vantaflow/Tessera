@@ -525,12 +525,21 @@ namespace KBA.CoreUtilities.Utilities
             if (string.IsNullOrEmpty(fileName))
                 return fileName;
 
-            var sanitized = new StringBuilder(fileName.Length);
+            return ReplaceForbiddenFileNameChars(fileName, '_', keepPathSeparators: false);
+        }
 
-            foreach (var c in fileName)
+        /// <summary>
+        /// Replaces every forbidden or control character. With keepPathSeparators, '/' and '\\' are left in place.
+        /// </summary>
+        internal static string ReplaceForbiddenFileNameChars(string value, char replacement, bool keepPathSeparators)
+        {
+            var sanitized = new StringBuilder(value.Length);
+
+            foreach (var c in value)
             {
+                var separator = c == '/' || c == '\\';
                 var forbidden = char.IsControl(c) || Array.IndexOf(ForbiddenFileNameChars, c) >= 0;
-                sanitized.Append(forbidden ? '_' : c);
+                sanitized.Append(forbidden && !(separator && keepPathSeparators) ? replacement : c);
             }
 
             return sanitized.ToString();

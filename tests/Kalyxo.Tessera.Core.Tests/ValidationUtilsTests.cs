@@ -118,12 +118,12 @@ public class ValidationUtilsTests
     [Fact]
     public void IsValidVatNumber_meme_resultat_avec_ou_sans_code_pays_hors_France()
     {
-        Assert.True(ValidationUtils.IsValidVatNumber("DE123456789"));
-        Assert.True(ValidationUtils.IsValidVatNumber("DE123456789", "DE"));
-        Assert.True(ValidationUtils.IsValidVatNumber("ATU12345678"));
-        Assert.True(ValidationUtils.IsValidVatNumber("ATU12345678", "AT"));
-        Assert.True(ValidationUtils.IsValidVatNumber("NL123456789B01"));
-        Assert.True(ValidationUtils.IsValidVatNumber("NL123456789B01", "NL"));
+        Assert.True(ValidationUtils.IsValidVatNumber("DE136695976"));
+        Assert.True(ValidationUtils.IsValidVatNumber("DE136695976", "DE"));
+        Assert.True(ValidationUtils.IsValidVatNumber("ATU13585627"));
+        Assert.True(ValidationUtils.IsValidVatNumber("ATU13585627", "AT"));
+        Assert.True(ValidationUtils.IsValidVatNumber("NL004495445B01"));
+        Assert.True(ValidationUtils.IsValidVatNumber("NL004495445B01", "NL"));
         Assert.False(ValidationUtils.IsValidVatNumber("DE12345678"));
         Assert.False(ValidationUtils.IsValidVatNumber("DE12345678", "DE"));
     }

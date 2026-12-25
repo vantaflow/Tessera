@@ -450,15 +450,8 @@ namespace KBA.CoreUtilities.Utilities
             if (string.IsNullOrWhiteSpace(input))
                 return string.Empty;
 
-            var invalidChars = Path.GetInvalidFileNameChars();
-            var result = input;
-
-            foreach (var c in invalidChars)
-            {
-                result = result.Replace(c, replacement[0]);
-            }
-
-            return result;
+            // Same fixed list as FileUtils.SanitizeFileName: the result does not depend on the operating system
+            return FileUtils.ReplaceForbiddenFileNameChars(input, replacement[0], keepPathSeparators: false);
         }
 
         public static string SanitizeForPath(string input, string replacement = "_")
@@ -466,15 +459,8 @@ namespace KBA.CoreUtilities.Utilities
             if (string.IsNullOrWhiteSpace(input))
                 return string.Empty;
 
-            var invalidChars = Path.GetInvalidPathChars();
-            var result = input;
-
-            foreach (var c in invalidChars)
-            {
-                result = result.Replace(c, replacement[0]);
-            }
-
-            return result;
+            // Same fixed list as FileUtils.SanitizeFileName: the result does not depend on the operating system
+            return FileUtils.ReplaceForbiddenFileNameChars(input, replacement[0], keepPathSeparators: true);
         }
 
         public static string FormatAccountNumber(string accountNumber, int groupSize = 4, string separator = " ")
