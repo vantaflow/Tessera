@@ -29,7 +29,7 @@ public sealed class TestServer : IAsyncDisposable
     public TesseraOptions Options => new(_directory, "http://127.0.0.1:0");
 
     /// <summary>Routes documentées.</summary>
-    public IReadOnlyList<(string Method, string Pattern, RouteDoc Doc)> Routes => _app.Services.GetRequiredService<EndpointDataSource>().Documented();
+    public IReadOnlyList<(string Method, string Pattern, RouteDoc Doc)> Routes => _app.Services.GetRequiredService<EndpointDataSource>().DocumentedRoutes();
 
     /// <summary>Toutes les routes du service, sous la forme « MÉTHODE /chemin ».</summary>
     public IEnumerable<string> AllRoutes => _app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()

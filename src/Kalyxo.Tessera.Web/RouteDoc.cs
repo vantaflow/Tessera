@@ -67,7 +67,7 @@ public static class RouteDocs
     }
 
     /// <summary>Routes documentées, dans l'ordre où elles sont déclarées.</summary>
-    public static IReadOnlyList<(string Method, string Pattern, RouteDoc Doc)> Documented(this EndpointDataSource source)
+    public static IReadOnlyList<(string Method, string Pattern, RouteDoc Doc)> DocumentedRoutes(this EndpointDataSource source)
     {
         return source.Endpoints.OfType<RouteEndpoint>()
             .Select(endpoint => (

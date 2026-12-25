@@ -128,13 +128,12 @@ internal static class DateEndpoints
 
     private static DayOfWeek ReadDay(string name)
     {
-        foreach (var day in Enum.GetValues<DayOfWeek>())
-        {
-            if (string.Equals(day.ToString().ToLowerInvariant(), name, StringComparison.Ordinal))
-                return day;
-        }
-
-        throw new InvalidInputException("restDays", "Days are written \"monday\" to \"sunday\".");
+        // Nullable : sans cela, un nom inconnu deviendrait dimanche, la première valeur
+        return Enum.GetValues<DayOfWeek>()
+            .Where(day => string.Equals(day.ToString().ToLowerInvariant(), name, StringComparison.Ordinal))
+            .Select(day => (DayOfWeek?)day)
+            .FirstOrDefault()
+            ?? throw new InvalidInputException("restDays", "Days are written \"monday\" to \"sunday\".");
     }
 
     private static DateOnly ReadDate(string text, string field)

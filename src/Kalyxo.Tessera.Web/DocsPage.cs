@@ -44,7 +44,7 @@ public static class DocsPage
 
     public static void MapDocsPage(this WebApplication app)
     {
-        var page = new Lazy<string>(() => Render(app.Services.GetRequiredService<EndpointDataSource>().Documented()));
+        var page = new Lazy<string>(() => Render(app.Services.GetRequiredService<EndpointDataSource>().DocumentedRoutes()));
         app.MapGet("/docs", (HttpContext context) =>
         {
             context.Response.Headers.ContentSecurityPolicy = SecurityPolicy;

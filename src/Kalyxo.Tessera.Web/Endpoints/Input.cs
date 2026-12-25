@@ -56,7 +56,7 @@ internal static class Input
 }
 
 /// <summary>Champ invalide : devient une réponse 400. Le message ne reprend jamais la valeur reçue.</summary>
-internal sealed class InvalidInputException(string field, string message) : Exception(message)
+public sealed class InvalidInputException(string field, string message) : Exception(message)
 {
     public string Field { get; } = field;
 }
