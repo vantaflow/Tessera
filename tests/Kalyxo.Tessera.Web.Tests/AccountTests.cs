@@ -287,7 +287,9 @@ public class AccountTests
         // Un inconnu épuise les demandes pour cette adresse, et tous les envois du jour
         for (var i = 0; i < 4; i++)
             await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Awa)));
-        while (serveur.Accounts.TakeMail(LinkMailer.PerDay)) { }
+        for (var i = 0; i < LinkMailer.PerDay; i++)
+            serveur.Accounts.TakeMail(LinkMailer.PerDay);
+        Assert.False(serveur.Accounts.TakeMail(LinkMailer.PerDay));
         var avant = serveur.Mail.Sent.Count;
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Awa)))).StatusCode);
