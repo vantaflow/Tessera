@@ -14,5 +14,6 @@ git -C "$depot" fetch --quiet origin main
 
 dotnet run --project "$depot/tools/Kalyxo.Tessera.DocGen" --configuration Release -- "$travail/site" --strict
 # Les pages d'abord, le ménage ensuite : aucun lien ne casse pendant la copie
-rsync --recursive --checksum --delete-after --chmod=D755,F644 --rsync-path="sudo rsync" "$travail/site/" "$serveur:/srv/www-tessera/"
+chmod -R u=rwX,go=rX "$travail/site"
+rsync --recursive --perms --checksum --delete-after --rsync-path="sudo rsync" "$travail/site/" "$serveur:/srv/www-tessera/"
 echo "Site publié : $(git -C "$depot" rev-parse --short HEAD)"
