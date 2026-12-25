@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Kalyxo.Tessera.Web.Tests" />
     <EmbeddedResource Include="pages.css" LogicalName="pages.css" />
   </ItemGroup>
 

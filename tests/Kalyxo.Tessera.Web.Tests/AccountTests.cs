@@ -178,7 +178,13 @@ public class AccountTests
         var avant = serveur.Accounts.CreateLink(Bob, true)!;
 
         Assert.Contains("inscriptions ne sont pas ouvertes", (await Lire(serveur.Browser().GetAsync("/compte"))).Page);
-        Assert.Equal(HttpStatusCode.Gone, (await serveur.Browser().PostAsync("/compte/connexion", Formulaire(("jeton", avant)))).StatusCode);
+        foreach (var demande in new[] { serveur.Browser().GetAsync("/compte/connexion?lang=fr&jeton=" + avant), serveur.Browser().PostAsync("/compte/connexion", Formulaire(("jeton", avant))) })
+        {
+            var (statut, page) = await Lire(demande);
+            Assert.Equal(HttpStatusCode.Forbidden, statut);
+            Assert.Contains("inscriptions ne sont pas ouvertes", page);
+        }
+
         Assert.Null(serveur.Accounts.Find(Bob));
     }
 
@@ -204,11 +210,23 @@ public class AccountTests
         for (var i = 0; i < 80; i++)
             await Demander($"b{i}@exemple.com", $"10.0.{i}.1");
         await serveur.Mail.Wait(LinkMailer.PerDay - LinkMailer.ReservedForAccounts);
+        Assert.Contains("inscriptions ne sont pas ouvertes", (await Lire(serveur.Browser().GetAsync("/compte"))).Page);
         await Demander(Awa, "10.1.0.1");
         Assert.Equal(Awa, (await serveur.Mail.Wait(LinkMailer.PerDay - LinkMailer.ReservedForAccounts + 1)).To);
+
+        // Les 29 derniers vont aux clients, puis plus personne : la page le dit au lieu d'annoncer un lien
+        for (var i = 1; i < LinkMailer.ReservedForAccounts; i++)
+        {
+            serveur.Accounts.Create($"client{i}@exemple.com");
+            Assert.Equal(HttpStatusCode.OK, await Demander($"client{i}@exemple.com", $"10.2.{i}.1"));
+        }
+
+        await serveur.Mail.Wait(LinkMailer.PerDay);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await Demander(Awa, "10.3.0.1"));
+        Assert.False(serveur.Accounts.TakeMail(LinkMailer.PerDay));
         serveur.Clock.Ahead = TimeSpan.FromDays(1);
-        await Demander("demain@exemple.com", "10.1.0.2");
-        Assert.Equal("demain@exemple.com", (await serveur.Mail.Wait(LinkMailer.PerDay - LinkMailer.ReservedForAccounts + 2)).To);
+        Assert.Equal(HttpStatusCode.OK, await Demander("demain@exemple.com", "10.1.0.2"));
+        Assert.Equal("demain@exemple.com", (await serveur.Mail.Wait(LinkMailer.PerDay + 1)).To);
     }
 
     [Theory]
@@ -311,7 +329,10 @@ public class AccountTests
         var client = serveur.ClientWith(await CreerCle(navigateur));
         serveur.Accounts.SetLimit(1, 0);
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await Appeler(client)).StatusCode);
+        var refus = await Appeler(client);
+        Assert.Equal(HttpStatusCode.Forbidden, refus.StatusCode);
+        Assert.Contains("\"account_suspended\"", await refus.Content.ReadAsStringAsync());
+        Assert.False(refus.Headers.Contains("Quota-Reset"));
         Assert.Contains("Votre compte est suspendu", (await Lire(navigateur.GetAsync("/compte"))).Page);
     }
 
@@ -457,6 +478,7 @@ public class AccountTests
 
         Assert.Equal(HttpStatusCode.BadRequest, statut);
         Assert.Contains("Donnez un nom à la clé", page);
+        Assert.Matches("id=\"nom\"[^>]*aria-invalid=\"true\" aria-describedby=\"error\"", page);
         Assert.Empty(serveur.Keys.List(1));
     }
 
@@ -613,6 +635,10 @@ public class AccountTests
         Assert.StartsWith("<!doctype html>", page);
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await serveur.Browser().PostAsync("/compte/lien", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", "awa@exemple")))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, (await serveur.Browser().PostAsync("/compte/lien", new MultipartFormDataContent())).StatusCode);
+        var milleChamps = new StringContent(string.Join('&', Enumerable.Repeat("a", 1500)), Encoding.UTF8, "application/x-www-form-urlencoded");
+        Assert.Equal(HttpStatusCode.BadRequest, (await serveur.Browser().PostAsync("/compte/lien", milleChamps)).StatusCode);
+        Assert.DoesNotContain("imprévue", serveur.Logs);
     }
 
     [Fact]
@@ -660,5 +686,50 @@ public class AccountTests
         {
             Environment.SetEnvironmentVariable("RESEND_API_KEY", null);
         }
+    }
+
+    [Fact]
+    public async Task Une_suppression_qui_echoue_ne_supprime_rien_plus_tard()
+    {
+        await using var serveur = await TestServer.StartAsync();
+        serveur.Accounts.Create(Awa);
+        using (var connexion = new Database(serveur.Options.DataDirectory).Open())
+        using (var commande = connexion.CreateCommand())
+        {
+            commande.CommandText = "CREATE TRIGGER refus BEFORE DELETE ON accounts BEGIN SELECT RAISE(ABORT, 'essai'); END;";
+            await commande.ExecuteNonQueryAsync();
+        }
+
+        Assert.Throws<SqliteException>(() => serveur.Accounts.Delete(1));
+
+        Assert.Equal(0, serveur.Accounts.ReplayDeletions());
+        Assert.NotNull(serveur.Accounts.Find(Awa));
+    }
+
+    [Fact]
+    public async Task Resend_en_echec_ne_met_ni_adresse_ni_message_dans_les_journaux_et_une_coupure_se_reessaie()
+    {
+        var recus = 0;
+        await using var resend = WebApplication.CreateSlimBuilder().Build();
+        resend.Urls.Add("http://127.0.0.1:0");
+        resend.MapPost("/", (HttpContext context) =>
+        {
+            Assert.Equal("Bearer re_essai", context.Request.Headers.Authorization);
+            recus++;
+            if (recus == 1)
+                context.Abort();          // coupure, puis panne, puis refus de l'adresse
+            return Results.Text($"{{\"message\":\"invalid {Awa}\"}}", statusCode: recus == 2 ? 500 : 422);
+        });
+        await resend.StartAsync();
+        await using var serveur = await TestServer.StartAsync(options: options => options with { MailUrl = resend.Urls.Single() + "/", MailKey = "re_essai" }, realMail: true);
+
+        await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Awa)));
+        for (var i = 0; i < 600 && !serveur.Logs.Contains("non envoyé"); i++)
+            await Task.Delay(25);
+
+        Assert.Contains("Lien de connexion non envoyé : 422", serveur.Logs);
+        Assert.Equal(3, recus);
+        Assert.DoesNotContain("exemple", serveur.Logs);
+        Assert.DoesNotContain("re_essai", serveur.Logs);
     }
 }

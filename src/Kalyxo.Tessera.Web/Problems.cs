@@ -61,6 +61,10 @@ public static partial class Problems
         if (exception is BadHttpRequestException bad)
             return FromStatusFor(context, bad.StatusCode).ExecuteAsync(context);
 
+        // Formulaire illisible, par exemple avec plus de mille champs
+        if (exception is InvalidDataException)
+            return FromStatusFor(context, StatusCodes.Status400BadRequest).ExecuteAsync(context);
+
         if (exception is Endpoints.InvalidInputException input)
             return Invalid(input.Field, input.Message).ExecuteAsync(context);
 

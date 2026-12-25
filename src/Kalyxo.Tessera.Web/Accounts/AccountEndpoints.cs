@@ -48,7 +48,8 @@ public static class AccountEndpoints
         if (request.Headers.Origin.ToString() != origin)
             return StatusCodes.Status403Forbidden;
 
-        if (!request.HasFormContentType)
+        // Pas de « multipart » : aucun de ces formulaires n'envoie de fichier
+        if (request.ContentType?.Split(';')[0].Trim().Equals("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase) != true)
             return StatusCodes.Status415UnsupportedMediaType;
 
         return request.ContentLength is null or > MaxFormSize ? StatusCodes.Status413PayloadTooLarge : StatusCodes.Status200OK;
@@ -86,29 +87,29 @@ public static class AccountEndpoints
         return Results.StatusCode(StatusCodes.Status303SeeOther);
     }
 
-    private static IResult Home(HttpContext context, AccountStore accounts, ApiKeys keys, TesseraOptions options, TimeProvider clock)
+    private static IResult Home(HttpContext context, AccountStore accounts, ApiKeys keys, LinkMailer mailer, TimeProvider clock)
     {
         var account = Current(context, accounts);
         return account == null
-            ? Show(context, view => (view.Title("Se connecter", "Sign in"), view.Login(options.SignupsOpen)))
+            ? Show(context, view => (view.Title("Se connecter", "Sign in"), view.Login(mailer.AcceptsSignups)))
             : Account(context, account, accounts, keys, clock);
     }
 
     private static IResult Account(HttpContext context, Account account, AccountStore accounts, ApiKeys keys, TimeProvider clock,
-        Func<AccountPages, string>? error = null)
+        Func<AccountPages, string>? error = null, string typed = "")
     {
         return Show(context, view => (view.Title("Mon compte", "My account"),
-                view.Home(account, accounts.Calls(account.Id), keys.List(account.Id), clock.GetUtcNow(), error?.Invoke(view) ?? "")),
+                view.Home(account, accounts.Calls(account.Id), keys.List(account.Id), clock.GetUtcNow(), error?.Invoke(view) ?? "", typed)),
             error == null ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest);
     }
 
-    private static async Task<IResult> AskLink(HttpContext context, LinkMailer mailer, RequestLimits limits, TesseraOptions options)
+    private static async Task<IResult> AskLink(HttpContext context, LinkMailer mailer, RequestLimits limits)
     {
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var typed = form["email"].ToString();
         var email = EmailAddress.Normalize(typed);
         if (email == null)
-            return Show(context, view => (view.Title("Se connecter", "Sign in"), view.Login(options.SignupsOpen, typed, view.WrongEmail)), StatusCodes.Status400BadRequest);
+            return Show(context, view => (view.Title("Se connecter", "Sign in"), view.Login(mailer.AcceptsSignups, typed, view.WrongEmail)), StatusCodes.Status400BadRequest);
 
         if (!mailer.IsAvailable)
             return Show(context, view => (view.Title("Connexion indisponible", "Sign-in unavailable"), view.Unavailable()), StatusCodes.Status503ServiceUnavailable);
@@ -122,10 +123,24 @@ public static class AccountEndpoints
             : Show(context, view => (view.Title("Connexion indisponible", "Sign-in unavailable"), view.Unavailable()), StatusCodes.Status503ServiceUnavailable);
     }
 
-    private static IResult OpenLink(HttpContext context, AccountStore accounts)
+    // Lien envoyé avant la fermeture des inscriptions, à une adresse sans compte
+    private static bool IsClosedFor(string? email, AccountStore accounts, TesseraOptions options)
+    {
+        return email != null && !options.SignupsOpen && accounts.Find(email) == null;
+    }
+
+    private static IResult Closed(HttpContext context)
+    {
+        return Show(context, view => (view.Title("Inscriptions fermées", "Sign-ups closed"), view.Login(false)), StatusCodes.Status403Forbidden);
+    }
+
+    private static IResult OpenLink(HttpContext context, AccountStore accounts, TesseraOptions options)
     {
         var token = context.Request.Query["jeton"].ToString();
         var email = accounts.PeekLink(token);
+        if (IsClosedFor(email, accounts, options))
+            return Closed(context);
+
         return email == null
             ? Show(context, view => (view.Title("Lien expiré", "Link expired"), view.LinkOver()), StatusCodes.Status410Gone)
             : Show(context, view => (view.Title("Se connecter", "Sign in"), view.Confirm(email, token)));
@@ -134,6 +149,9 @@ public static class AccountEndpoints
     private static async Task<IResult> SignIn(HttpContext context, AccountStore accounts, TesseraOptions options)
     {
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
+        if (IsClosedFor(accounts.PeekLink(form["jeton"]), accounts, options))
+            return Closed(context);
+
         var session = accounts.UseLink(form["jeton"], options.SignupsOpen);
         if (session == null)
             return Show(context, view => (view.Title("Lien expiré", "Link expired"), view.LinkOver()), StatusCodes.Status410Gone);
@@ -165,7 +183,7 @@ public static class AccountEndpoints
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var name = form["nom"].ToString().Trim();
         if (name.Length is 0 or > MaxKeyName || name.Any(char.IsControl) || form["formulaire"].ToString().Length != AccountStore.NewToken().Length)
-            return Account(context, account, accounts, keys, clock, view => view.WrongKeyName);
+            return Account(context, account, accounts, keys, clock, view => view.WrongKeyName, name);
 
         // Le numéro du formulaire est lié au compte : celui d'un autre n'y change rien
         var (result, key) = keys.CreateFor(account.Id, name, account.Id + ":" + form["formulaire"], clock.GetUtcNow());
@@ -173,7 +191,7 @@ public static class AccountEndpoints
         {
             KeyCreation.Created => Show(context, view => (view.Title("Clé créée", "Key created"), view.NewKey(name, key!))),
             KeyCreation.AlreadyCreated => Show(context, view => (view.Title("Clé déjà créée", "Key already created"), view.KeyAlreadyCreated()), StatusCodes.Status409Conflict),
-            _ => Account(context, account, accounts, keys, clock, view => view.Problem(result))
+            _ => Account(context, account, accounts, keys, clock, view => view.Problem(result), name)
         };
     }
 

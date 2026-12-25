@@ -113,6 +113,7 @@ public static partial class DocsPage
         <div class="scroll"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th></tr></thead><tbody>
         <tr><td>400</td><td><code>invalid_request</code></td><td>Malformed request, or value out of range: <code>errors</code> names the field.</td></tr>
         <tr><td>401</td><td><code>invalid_key</code></td><td>The key is missing, unknown or revoked.</td></tr>
+        <tr><td>403</td><td><code>account_suspended</code></td><td>The account of this key is suspended. Write to us.</td></tr>
         <tr><td>404</td><td><code>not_found</code></td><td>Unknown route, country or currency.</td></tr>
         <tr><td>413</td><td><code>too_large</code></td><td>Body over {TesseraApp.MaxBodySize / 1024} KB.</td></tr>
         <tr><td>415</td><td><code>unsupported_media_type</code></td><td>The body is not JSON in UTF-8.</td></tr>
@@ -132,6 +133,7 @@ public static partial class DocsPage
         <div class="scroll"><table><thead><tr><th>Statut</th><th>Code</th><th>Sens</th></tr></thead><tbody>
         <tr><td>400</td><td><code>invalid_request</code></td><td>Demande mal formée, ou valeur hors limites : <code>errors</code> nomme le champ.</td></tr>
         <tr><td>401</td><td><code>invalid_key</code></td><td>Clé absente, inconnue ou révoquée.</td></tr>
+        <tr><td>403</td><td><code>account_suspended</code></td><td>Le compte de cette clé est suspendu. Écrivez-nous.</td></tr>
         <tr><td>404</td><td><code>not_found</code></td><td>Route, pays ou devise inconnus.</td></tr>
         <tr><td>413</td><td><code>too_large</code></td><td>Demande de plus de {TesseraApp.MaxBodySize / 1024} Ko.</td></tr>
         <tr><td>415</td><td><code>unsupported_media_type</code></td><td>La demande n’est pas du JSON en UTF-8.</td></tr>

@@ -35,21 +35,22 @@ public sealed class ResendSender(TesseraOptions options) : IMailSender, IDisposa
 /// <summary>
 /// Envoie les liens après la réponse à la page : ni le texte, ni la durée de cette réponse ne disent si l'adresse a un compte.
 /// </summary>
-public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender, TesseraOptions options, TimeProvider clock, ILogger<LinkMailer> logger) : BackgroundService
+public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender, TesseraOptions options, ILogger<LinkMailer> logger) : BackgroundService
 {
     public const int PerDay = 100;
     public const int ReservedForAccounts = 30;
 
     private readonly System.Threading.Channels.Channel<(string Email, bool French)> _queue =
         System.Threading.Channels.Channel.CreateBounded<(string, bool)>(200);
-    private DateOnly _day;
-    private int _sentToday;
 
     /// <summary>
-    /// Faux si l'envoi n'est pas réglé. Un envoi raté, lui, ne se dit pas : inscriptions fermées, seul un compte existant
+    /// Faux si l'envoi n'est pas réglé, ou si la limite du jour est atteinte. Un envoi raté, lui, ne se dit pas : inscriptions fermées, seul un compte existant
     /// en déclenche un, et l'écran révélerait donc ce compte. Il va au journal, que la surveillance lit.
     /// </summary>
-    public bool IsAvailable => sender.IsConfigured;
+    public bool IsAvailable => sender.IsConfigured && accounts.MailsToday() < PerDay;
+
+    /// <summary>Faux aussi quand la part du jour des nouveaux est épuisée : autant le dire avant.</summary>
+    public bool AcceptsSignups => options.SignupsOpen && accounts.MailsToday() < PerDay - ReservedForAccounts;
 
     /// <returns>Faux si la file est pleine.</returns>
     public bool Enqueue(string email, bool french) => _queue.Writer.TryWrite((email, french));
@@ -86,7 +87,7 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
         while (true)
         {
             attempt++;
-            var status = await sender.Send(message, id, stop);
+            var status = await TrySend(message, id, stop);
             if (status is >= 200 and < 300)
             {
                 LogSent(logger);
@@ -105,21 +106,27 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
         }
     }
 
+    // Une coupure d'une seconde se réessaie comme une panne du fournisseur
+    private async Task<int> TrySend(MailMessage message, string id, CancellationToken stop)
+    {
+        try
+        {
+            return await sender.Send(message, id, stop);
+        }
+        catch (Exception exception) when (exception is HttpRequestException || (exception is OperationCanceledException && !stop.IsCancellationRequested))
+        {
+            return StatusCodes.Status503ServiceUnavailable;
+        }
+    }
+
     // Une part du jour reste aux comptes existants : des inconnus ne peuvent pas empêcher un client de se connecter
     private bool HasBudget(bool isKnown)
     {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
-        if (today != _day)
-            (_day, _sentToday) = (today, 0);
+        if (accounts.TakeMail(isKnown ? PerDay : PerDay - ReservedForAccounts))
+            return true;
 
-        if (_sentToday >= (isKnown ? PerDay : PerDay - ReservedForAccounts))
-        {
-            LogBudget(logger);
-            return false;
-        }
-
-        _sentToday++;
-        return true;
+        LogBudget(logger);
+        return false;
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Lien de connexion envoyé")]

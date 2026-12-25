@@ -180,6 +180,25 @@ public sealed class AccountStore(Database database, TimeProvider clock)
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Prend un envoi sur la limite du jour, gardée en base : un redémarrage ne la remet pas à zéro.</summary>
+    public bool TakeMail(int limit)
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, """
+            INSERT INTO mail_days (day, links) VALUES ($day, 1) ON CONFLICT (day) DO UPDATE SET links = links + 1 WHERE links < $limit RETURNING links;
+            """, ("$day", Day()), ("$limit", limit));
+        return command.ExecuteScalar() != null;
+    }
+
+    public long MailsToday()
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, "SELECT links FROM mail_days WHERE day = $day;", ("$day", Day()));
+        return command.ExecuteScalar() as long? ?? 0;
+    }
+
+    private string Day() => ApiKeys.Text(clock.GetUtcNow()).Substring(0, 10);
+
     public long Calls(long accountId)
     {
         using var connection = database.Open();
@@ -198,12 +217,26 @@ public sealed class AccountStore(Database database, TimeProvider clock)
         if (account == null)
             return false;
 
-        // Noté d'abord : si la base est un jour restaurée d'une copie, ce compte sera de nouveau supprimé
-        File.AppendAllText(DeletedPath, $"{account.Id} {account.CreatedAt}\n");
         using var connection = database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
         Remove(connection, transaction, account);
-        transaction.Commit();
+
+        // Noté avant de valider : si la base est un jour restaurée d'une copie, ce compte sera de nouveau supprimé.
+        // Si la validation échoue, la note est retirée : un compte gardé ne doit pas disparaître au prochain démarrage.
+        using var notes = new FileStream(DeletedPath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read);
+        var length = notes.Seek(0, SeekOrigin.End);
+        notes.Write(Encoding.UTF8.GetBytes($"{account.Id} {account.CreatedAt}\n"));
+        notes.Flush(flushToDisk: true);
+        try
+        {
+            transaction.Commit();
+        }
+        catch (SqliteException)
+        {
+            notes.SetLength(length);
+            throw;
+        }
+
         EmptyJournal(connection);
         return true;
     }
@@ -237,7 +270,8 @@ public sealed class AccountStore(Database database, TimeProvider clock)
             DELETE FROM sessions WHERE expires_at <= $now;
             DELETE FROM past_accounts WHERE month < $month AND monthly_limit > 0;
             DELETE FROM usage WHERE month < $old;
-            """, ("$now", Seconds(now)), ("$month", Month(now)), ("$old", Month(now.AddMonths(-13))));
+            DELETE FROM mail_days WHERE day < $day;
+            """, ("$now", Seconds(now)), ("$month", Month(now)), ("$old", Month(now.AddMonths(-13))), ("$day", Day()));
         command.ExecuteNonQuery();
         EmptyJournal(connection);
     }

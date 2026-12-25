@@ -13,7 +13,7 @@ cd /
 base="$donnees/comptes.db"
 copies="$donnees/copies"
 garder=14
-jours=30          # au-delà, une copie disparaît même si les suivantes ont échoué : une adresse supprimée ne reste pas
+jours=29          # au-delà, une copie disparaît même si les suivantes ont échoué : une adresse supprimée ne reste pas
 serie="${2:-comptes}"
 case "$serie" in comptes|bascule) ;; *) echo "Série inconnue : $serie" >&2; exit 2 ;; esac
 

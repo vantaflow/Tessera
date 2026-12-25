@@ -70,7 +70,7 @@ public sealed class AccountPages(bool french)
     }
 
     public string TooManyRequests() => State(T("Trop de demandes", "Too many requests"),
-        T("Utilisez le dernier lien reçu, ou attendez une heure avant d’en demander un autre.", "Use the last link you received, or wait an hour before asking for another."),
+        T("Si vous avez reçu un lien, utilisez-le. Sinon, réessayez dans une heure.", "If you received a link, use it. Otherwise, try again in an hour."),
         "<div class=\"actions\">" + LinkButton("mailto:" + Layout.Mail, T("Nous écrire", "Write to us")) + "</div>");
 
     public string Unavailable() => State(T("La connexion est indisponible", "Sign-in is unavailable"),
@@ -86,7 +86,7 @@ public sealed class AccountPages(bool french)
         T("Il a plus de 15 minutes, ou il a déjà servi.", "It is more than 15 minutes old, or it has already been used."),
         "<div class=\"actions\">" + LinkButton(Url(), T("Demander un autre lien", "Ask for another link"), " main") + "</div>");
 
-    public string Home(Account account, long calls, IReadOnlyList<ApiKey> keys, DateTimeOffset now, string error = "")
+    public string Home(Account account, long calls, IReadOnlyList<ApiKey> keys, DateTimeOffset now, string error = "", string typed = "")
     {
         var active = keys.Count(key => key.RevokedAt == null);
         var html = new StringBuilder("<main class=\"w\" id=\"content\"><div class=\"account\"><h1>").Append(T("Mon compte", "My account"))
@@ -104,14 +104,15 @@ public sealed class AccountPages(bool french)
             html.Append("</ul>");
         }
 
-        if (error.Length > 0)
+        var isWrong = error.Length > 0;
+        if (isWrong)
             html.Append("<p class=\"err\" id=\"error\">").Append(error).Append("</p>");
 
         if (active < ApiKeys.MaxActive)
         {
             html.Append($"<form class=\"new\" method=\"post\" action=\"{Url("/cles")}\"><input type=\"hidden\" name=\"formulaire\" value=\"{AccountStore.NewToken()}\"><div><label for=\"nom\">")
                 .Append(T("Nom de la nouvelle clé", "Name of the new key"))
-                .Append($"</label><input id=\"nom\" name=\"nom\" type=\"text\" maxlength=\"{AccountEndpoints.MaxKeyName}\" required placeholder=\"{T("Site de test", "Test site")}\"></div>")
+                .Append($"</label><input id=\"nom\" name=\"nom\" type=\"text\" maxlength=\"{AccountEndpoints.MaxKeyName}\" required value=\"{E(typed)}\"{(isWrong ? " aria-invalid=\"true\" aria-describedby=\"error\"" : "")} placeholder=\"{T("Site de test", "Test site")}\"></div>")
                 .Append(Button(T("Créer une clé", "Create a key"))).Append("</form>");
         }
 
@@ -196,14 +197,14 @@ public sealed class AccountPages(bool french)
     {
         (string Title, string Text)[] parts = french
             ? [
-                ("Ce que nous gardons", "Votre adresse e-mail, le nom et l’empreinte de vos clés, et le nombre d’appels de chaque mois, pendant 13 mois. Jamais les valeurs que vous envoyez à l’API."),
+                ("Ce que nous gardons", "Votre adresse e-mail, le nom et l’empreinte de vos clés, et le nombre d’appels de chaque mois, pendant 13 mois. Le journal du serveur garde l’heure de chaque appel et les premiers caractères de la clé, jamais les valeurs que vous envoyez. Une adresse qui demande un lien sans ouvrir de compte est effacée dans l’heure qui suit l’expiration du lien."),
                 ("Pourquoi", "Pour vous connecter et compter vos appels. Rien n’est vendu, ni utilisé pour de la publicité."),
                 ("Qui y a accès", "Kalyxo, sur un serveur loué chez OVH. Resend envoie nos e-mails et reçoit donc votre adresse. Des sauvegardes chiffrées sont gardées chez Google, qui ne peut pas les lire."),
                 ("Combien de temps", "Tant que votre compte existe. Quand vous le supprimez, votre adresse est effacée aussitôt, et dans les 30 jours des sauvegardes. Une empreinte illisible garde le nombre d’appels jusqu’à la fin du mois, et la trace d’une suspension s’il y en a une. Resend garde la trace de ses envois selon ses propres règles."),
                 ("Cookie", "Un seul, pour rester connecté pendant 30 jours. Aucun suivi."),
               ]
             : [
-                ("What we keep", "Your email address, the name and fingerprint of your keys, and the number of calls of each month, for 13 months. Never the values you send to the API."),
+                ("What we keep", "Your email address, the name and fingerprint of your keys, and the number of calls of each month, for 13 months. The server log keeps the time of each call and the first characters of the key, never the values you send. An address that asks for a link without opening an account is erased within an hour after the link expires."),
                 ("Why", "To sign you in and to count your calls. Nothing is sold, or used for advertising."),
                 ("Who has access", "Kalyxo, on a server rented from OVH. Resend sends our emails and therefore receives your address. Encrypted backups are kept at Google, which cannot read them."),
                 ("For how long", "As long as your account exists. When you delete it, your address is erased at once, and within 30 days from the backups. An unreadable fingerprint keeps the number of calls until the end of the month, and the record of a suspension if there is one. Resend keeps a record of what it sends under its own rules."),

@@ -43,6 +43,7 @@ public sealed class Database
             PRIMARY KEY (account_id, month)
         );
         CREATE TABLE past_accounts (email_hash BLOB PRIMARY KEY, month TEXT NOT NULL, calls INTEGER NOT NULL, monthly_limit INTEGER NOT NULL);
+        CREATE TABLE mail_days (day TEXT PRIMARY KEY, links INTEGER NOT NULL);
         ALTER TABLE api_keys ADD COLUMN account_id INTEGER REFERENCES accounts(id);
         ALTER TABLE api_keys ADD COLUMN form TEXT;
         CREATE INDEX api_keys_account ON api_keys(account_id);
@@ -68,9 +69,10 @@ public sealed class Database
     {
         var connection = new SqliteConnection(_connectionString);
         connection.Open();
+        // busy_timeout : SQLite réessaie lui-même en quelques millisecondes ; sans lui, chaque croisement coûte 150 ms.
         // NORMAL : une coupure de courant peut perdre les derniers appels comptés, jamais abîmer la base.
         // secure_delete : une adresse supprimée est effacée du fichier, pas seulement oubliée.
-        Execute(connection, null, "PRAGMA synchronous = NORMAL; PRAGMA secure_delete = ON;");
+        Execute(connection, null, "PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL; PRAGMA secure_delete = ON;");
         return connection;
     }
 

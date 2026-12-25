@@ -41,6 +41,12 @@ public static class Quota
                 return;
             }
 
+            if (take.Limit == 0)
+            {
+                await Problems.Create(StatusCodes.Status403Forbidden, "account_suspended", $"This account is suspended. Write to {Layout.Mail}.").ExecuteAsync(context);
+                return;
+            }
+
             var reset = NextMonth(now);
             // Au départ de la réponse : le gestionnaire d'erreurs efface les en-têtes posés avant lui
             context.Response.OnStarting(() =>

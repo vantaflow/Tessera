@@ -7,10 +7,15 @@ set -euo pipefail
 destination="${TESSERA_DEHORS:?destination manquante}"
 copies="${1:?dossier des données manquant}/copies"
 garder=30
-jours=30
+jours=29
+code=0
 
-# D'abord les copies trop vieilles, même si celle du jour manque : une adresse supprimée ne reste pas
-rclone delete "$destination" --include "/comptes-*.db" --min-age "${jours}d" --drive-use-trash=false --log-level ERROR
+# Le dossier n'existe pas encore à la première copie, et rclone refuserait alors d'y faire le ménage
+rclone mkdir "$destination" --log-level ERROR
+
+# D'abord les copies trop vieilles, même si celle du jour manque : une adresse supprimée ne reste pas. Un ménage raté
+# n'empêche pas la copie du jour de partir, mais la tâche finit en erreur.
+rclone delete "$destination" --include "/comptes-*.db" --min-age "${jours}d" --drive-use-trash=false --log-level ERROR || code=1
 
 # Sans cette liste (numéros et dates, sans adresse), une base restaurée ici ferait revivre les comptes supprimés depuis
 [ ! -f "$1/comptes-supprimes.txt" ] || rclone copyto "$1/comptes-supprimes.txt" "$destination/comptes-supprimes.txt" --log-level ERROR
@@ -31,3 +36,5 @@ rclone lsf "$destination" --files-only | grep '^comptes-.*\.db$' | sort -r | tai
   rclone deletefile "$destination/$ancienne" --drive-use-trash=false --log-level ERROR
 done
 echo "Copie hors du serveur vérifiée : $nom"
+[ "$code" -eq 0 ] || echo "Le ménage des copies trop vieilles a échoué." >&2
+exit "$code"

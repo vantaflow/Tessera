@@ -87,7 +87,7 @@ public sealed class TestServer : IAsyncDisposable
         }
     }
 
-    public static async Task<TestServer> StartAsync(Action<WebApplication>? mapMore = null, Func<TesseraOptions, TesseraOptions>? options = null, string? restoreFrom = null)
+    public static async Task<TestServer> StartAsync(Action<WebApplication>? mapMore = null, Func<TesseraOptions, TesseraOptions>? options = null, string? restoreFrom = null, bool realMail = false)
     {
         var logs = new ConcurrentQueue<string>();
         var directory = Directory.CreateTempSubdirectory("tessera-test-").FullName;
@@ -101,7 +101,8 @@ public sealed class TestServer : IAsyncDisposable
         {
             builder.Logging.AddProvider(new Collector(logs));
             builder.Services.AddSingleton<TimeProvider>(clock);
-            builder.Services.AddSingleton<IMailSender>(mail);
+            if (!realMail)
+                builder.Services.AddSingleton<IMailSender>(mail);
         });
         await app.StartAsync();
         return new TestServer(app, directory, logs) { Clock = clock, Mail = mail };
