@@ -15,6 +15,7 @@ public sealed class RequestLimits(TimeProvider clock)
     public const int PerEmailAndDay = 10;
     public const int PerOriginAndDay = 20;
     public const int PerDevice = 5;
+    public const int PerDeviceAndDay = 10;
 
     private const int MaxEntries = 20_000;
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
@@ -32,7 +33,7 @@ public sealed class RequestLimits(TimeProvider clock)
         {
             var now = clock.GetUtcNow();
             if (isKnownDevice)
-                return Take(now, ("d " + email, Hour, PerDevice));
+                return Take(now, ("d " + email, Hour, PerDevice), ("k " + email, Day, PerDeviceAndDay), ("q " + origin, Day, PerOriginAndDay));
 
             return Take(now, ($"p {email} {origin}", Hour, PerEmailAndOrigin), ("o " + origin, Hour, PerOrigin),
                 ("j " + origin, Day, PerOriginAndDay), ("e " + email, Day, PerEmailAndDay));

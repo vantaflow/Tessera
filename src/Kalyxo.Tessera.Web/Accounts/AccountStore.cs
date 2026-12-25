@@ -346,7 +346,10 @@ public sealed class AccountStore(Database database, TimeProvider clock)
             // Écrit à part puis renommé : un appel simultané ne lit jamais un secret à moitié écrit
             var draft = path + "." + Guid.NewGuid().ToString("N");
             using (var file = new FileStream(draft, options))
+            {
                 file.Write(RandomNumberGenerator.GetBytes(SecretBytes));
+                file.Flush(flushToDisk: true);
+            }
 
             try
             {
@@ -358,7 +361,11 @@ public sealed class AccountStore(Database database, TimeProvider clock)
             }
         }
 
-        return HMACSHA256.HashData(File.ReadAllBytes(path), Encoding.UTF8.GetBytes(email));
+        // Un secret vide ou tronqué rendrait les empreintes calculables par tous
+        var secret = File.ReadAllBytes(path);
+        return secret.Length == SecretBytes
+            ? HMACSHA256.HashData(secret, Encoding.UTF8.GetBytes(email))
+            : throw new InvalidDataException("empreintes.key est abîmé : le supprimer pour en créer un autre.");
     }
 
     private Account? FindBy(string condition, object value)

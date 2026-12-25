@@ -306,6 +306,34 @@ public class AccountTests
     }
 
     [Fact]
+    public void Un_appareil_connu_ne_vide_pas_les_envois_des_autres()
+    {
+        var horloge = new TestServer.FakeClock();
+        var limites = new RequestLimits(horloge);
+        int Demander(string adresse, string origine) => Enumerable.Range(0, 46).Count(_ =>
+        {
+            horloge.Ahead += TimeSpan.FromMinutes(30);
+            return limites.Allow(adresse, origine, isKnownDevice: true);
+        });
+
+        Assert.Equal(RequestLimits.PerDeviceAndDay, Demander(Awa, "a"));
+        horloge.Ahead += TimeSpan.FromDays(1);
+        Assert.Equal(RequestLimits.PerOriginAndDay, Enumerable.Range(0, 60).Count(i => limites.Allow($"c{i}@exemple.com", "b", isKnownDevice: true)));
+    }
+
+    [Fact]
+    public async Task Un_secret_abime_n_est_pas_utilise()
+    {
+        await using var serveur = await TestServer.StartAsync();
+        var preuve = serveur.Accounts.DeviceProof(Awa);
+        Assert.True(serveur.Accounts.IsKnownDevice(preuve, Awa));
+
+        await File.WriteAllBytesAsync(Path.Combine(serveur.Options.DataDirectory, "empreintes.key"), []);
+
+        Assert.Throws<InvalidDataException>(() => serveur.Accounts.DeviceProof(Awa));
+    }
+
+    [Fact]
     public void Remplir_la_memoire_des_limites_ne_bloque_personne()
     {
         var horloge = new TestServer.FakeClock();
