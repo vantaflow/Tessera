@@ -157,113 +157,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static string GenerateEmvPaymentQrCode(EmvPaymentData paymentData)
         {
-            var emvData = new StringBuilder();
-            
-            // Start of EMVCo QR Code format
-            emvData.Append("000201"); // Payload Format Indicator
-            
-            // Point of Initiation Method
-            emvData.Append("010212"); // Static and Dynamic
-            
-            // Merchant Account Information
-            emvData.Append("29");
-            var merchantInfo = GenerateMerchantAccountInfo(paymentData);
-            emvData.Append(merchantInfo.Length.ToString("D2"));
-            emvData.Append(merchantInfo);
-            
-            // Merchant Category Code
-            emvData.Append("5204");
-            emvData.Append(paymentData.MerchantCategoryCode.PadLeft(4, '0'));
-            
-            // Transaction Currency
-            emvData.Append("5303");
-            emvData.Append(paymentData.CurrencyCode.PadLeft(3, '0'));
-            
-            // Transaction Amount
-            emvData.Append("54");
-            var amount = paymentData.Amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture).Replace(".", "");
-            emvData.Append(amount.Length.ToString("D2"));
-            emvData.Append(amount);
-            
-            // Country Code
-            emvData.Append("5802");
-            emvData.Append(paymentData.CountryCode);
-            
-            // Merchant Name
-            emvData.Append("59");
-            emvData.Append(paymentData.MerchantName.Length.ToString("D2"));
-            emvData.Append(paymentData.MerchantName);
-            
-            // Merchant City
-            emvData.Append("60");
-            emvData.Append(paymentData.MerchantCity.Length.ToString("D2"));
-            emvData.Append(paymentData.MerchantCity);
-            
-            // Additional Data Field Template
-            if (!string.IsNullOrEmpty(paymentData.AdditionalData))
-            {
-                emvData.Append("62");
-                emvData.Append(paymentData.AdditionalData.Length.ToString("D2"));
-                emvData.Append(paymentData.AdditionalData);
-            }
-            
-            // CRC
-            emvData.Append("6304");
-            var crc = CalculateCrc16(emvData.ToString());
-            emvData.Append(crc.ToString("X4"));
-            
-            return emvData.ToString();
-        }
-
-        /// <summary>
-        /// Generates Merchant Account Information for EMV QR code
-        /// </summary>
-        private static string GenerateMerchantAccountInfo(EmvPaymentData paymentData)
-        {
-            var merchantInfo = new StringBuilder();
-            
-            // Globally Unique Identifier
-            merchantInfo.Append("00");
-            merchantInfo.Append(paymentData.MerchantGuid.Length.ToString("D2"));
-            merchantInfo.Append(paymentData.MerchantGuid);
-            
-            // Merchant Identifier
-            if (!string.IsNullOrEmpty(paymentData.MerchantIdentifier))
-            {
-                merchantInfo.Append("01");
-                merchantInfo.Append(paymentData.MerchantIdentifier.Length.ToString("D2"));
-                merchantInfo.Append(paymentData.MerchantIdentifier);
-            }
-            
-            return merchantInfo.ToString();
-        }
-
-        /// <summary>
-        /// Calculates CRC-16 for EMV QR code validation
-        /// </summary>
-        private static ushort CalculateCrc16(string data)
-        {
-            const ushort polynomial = 0x1021;
-            ushort crc = 0xFFFF;
-            
-            for (int i = 0; i < data.Length; i++)
-            {
-                crc ^= (ushort)(data[i] << 8);
-                
-                for (int j = 0; j < 8; j++)
-                {
-                    if ((crc & 0x8000) != 0)
-                    {
-                        crc = (ushort)((crc << 1) ^ polynomial);
-                    }
-                    else
-                    {
-                        crc <<= 1;
-                    }
-                }
-            }
-            
-            return crc;
+            return EmvQrCode.Write(paymentData);
         }
 
         /// <summary>
@@ -286,21 +180,19 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
 
         /// <summary>
-        /// Generates static EMV QR code (for fixed amounts)
+        /// Generates a static payment QR code, which can be paid several times. The payment given is not modified.
         /// </summary>
         public static byte[] GenerateStaticEmvQrCode(EmvPaymentData paymentData, int width = 300, int height = 300)
         {
-            paymentData.PointOfInitiationMethod = "11"; // Static
-            return GenerateEmvPaymentQrCodeImage(paymentData, width, height);
+            return GenerateEmvPaymentQrCodeImage(paymentData.WithMethod("11"), width, height);
         }
 
         /// <summary>
-        /// Generates dynamic EMV QR code (for variable amounts)
+        /// Generates a dynamic payment QR code, meant for a single payment. The payment given is not modified.
         /// </summary>
         public static byte[] GenerateDynamicEmvQrCode(EmvPaymentData paymentData, int width = 300, int height = 300)
         {
-            paymentData.PointOfInitiationMethod = "12"; // Dynamic
-            return GenerateEmvPaymentQrCodeImage(paymentData, width, height);
+            return GenerateEmvPaymentQrCodeImage(paymentData.WithMethod("12"), width, height);
         }
 
         /// <summary>
@@ -308,25 +200,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static bool ValidateEmvQrCode(string qrCodeData)
         {
-            try
-            {
-                // Check if it starts with EMV format indicator
-                if (!qrCodeData.StartsWith("000201")) return false;
-                
-                // Extract CRC (last 4 characters before 6304 tag)
-                var crcIndex = qrCodeData.LastIndexOf("6304");
-                if (crcIndex == -1) return false;
-                
-                var dataForCrc = qrCodeData.Substring(0, crcIndex + 4);
-                var expectedCrc = qrCodeData.Substring(crcIndex + 4, 4);
-                
-                var calculatedCrc = CalculateCrc16(dataForCrc).ToString("X4");
-                return calculatedCrc.Equals(expectedCrc, StringComparison.OrdinalIgnoreCase);
-            }
-            catch
-            {
-                return false;
-            }
+            return EmvQrCode.Read(qrCodeData).Error == EmvQrCodeError.None;
         }
 
         /// <summary>
@@ -543,75 +417,8 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static EmvPaymentData ParseEmvPaymentQrCode(string qrCodeData)
         {
-            var paymentData = new EmvPaymentData();
-            int index = 0;
-            
-            while (index < qrCodeData.Length)
-            {
-                if (index + 4 > qrCodeData.Length) break;
-                
-                var tag = qrCodeData.Substring(index, 2);
-                var lengthStr = qrCodeData.Substring(index + 2, 2);
-                
-                if (!int.TryParse(lengthStr, out int length)) break;
-                
-                index += 4;
-                if (index + length > qrCodeData.Length) break;
-                
-                var value = qrCodeData.Substring(index, length);
-                index += length;
-                
-                ParseEmvTag(tag, value, paymentData);
-            }
-            
-            return paymentData;
-        }
-
-        /// <summary>
-        /// Parses individual EMV tags
-        /// </summary>
-        private static void ParseEmvTag(string tag, string value, EmvPaymentData paymentData)
-        {
-            switch (tag)
-            {
-                case "00": // Payload Format Indicator
-                    paymentData.PayloadFormatIndicator = value;
-                    break;
-                case "01": // Point of Initiation Method
-                    paymentData.PointOfInitiationMethod = value;
-                    break;
-                case "52": // Merchant Category Code
-                    paymentData.MerchantCategoryCode = value;
-                    break;
-                case "53": // Transaction Currency
-                    paymentData.CurrencyCode = value;
-                    break;
-                case "54": // Transaction Amount
-                    if (value.Length >= 2)
-                    {
-                        var decimalPart = value.Substring(value.Length - 2, 2);
-                        var integerPart = value.Substring(0, value.Length - 2);
-                        var amountString = $"{integerPart}.{decimalPart}";
-                        if (decimal.TryParse(amountString, out decimal amount))
-                            paymentData.Amount = amount;
-                    }
-                    break;
-                case "58": // Country Code
-                    paymentData.CountryCode = value;
-                    break;
-                case "59": // Merchant Name
-                    paymentData.MerchantName = value;
-                    break;
-                case "60": // Merchant City
-                    paymentData.MerchantCity = value;
-                    break;
-                case "62": // Additional Data Field Template
-                    paymentData.AdditionalData = value;
-                    break;
-                case "63": // CRC
-                    paymentData.Crc = value;
-                    break;
-            }
+            var (data, error) = EmvQrCode.Read(qrCodeData);
+            return data ?? throw new System.FormatException($"Not a valid payment QR code: {error}.");
         }
 
         #endregion
@@ -993,17 +800,19 @@ namespace Kalyxo.Tessera.Core.Utilities
 
         /// <summary>
         /// Point of Initiation Method (Tag 01)
-        /// 11 = Static, 12 = Dynamic
+        /// 11 = Static, 12 = Dynamic; empty = 12 when there is an amount, 11 otherwise
         /// </summary>
-        public string PointOfInitiationMethod { get; set; } = "12";
+        public string PointOfInitiationMethod { get; set; } = "";
 
         /// <summary>
-        /// Merchant GUID (Globally Unique Identifier)
+        /// Identifier of the payment network (GUID). The Create methods set an example, the one of PromptPay
+        /// (Thailand): replace it with the identifier of your network, or the payment cannot be routed.
         /// </summary>
         public string MerchantGuid { get; set; }
 
         /// <summary>
-        /// Merchant Identifier
+        /// Identifier of the merchant in the payment network. The Create methods leave it empty: without it, the QR
+        /// code does not say who is paid.
         /// </summary>
         public string MerchantIdentifier { get; set; }
 
@@ -1023,6 +832,22 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// Transaction Amount (Tag 54)
         /// </summary>
         public decimal Amount { get; set; }
+
+        /// <summary>
+        /// Tip or convenience fee (Tag 55): empty when there is none; 01 = the payer is asked for a tip,
+        /// 02 = <see cref="FixedFee"/> is added, 03 = <see cref="PercentageFee"/> is added. Filled by reading only.
+        /// </summary>
+        public string TipOrFeeIndicator { get; set; } = "";
+
+        /// <summary>
+        /// Fixed fee added to the amount (Tag 56), in the currency of the payment. Filled by reading only.
+        /// </summary>
+        public decimal? FixedFee { get; set; }
+
+        /// <summary>
+        /// Fee added to the amount, as a percentage of it (Tag 57). Filled by reading only.
+        /// </summary>
+        public decimal? PercentageFee { get; set; }
 
         /// <summary>
         /// Country Code (Tag 58)
@@ -1091,7 +916,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             return new EmvPaymentData
             {
-                MerchantGuid = "A000000677010111", // EMVCo default GUID
+                MerchantGuid = "A000000677010111", // Example: PromptPay (Thailand)
                 MerchantCategoryCode = merchantCategoryCode,
                 CurrencyCode = currencyCode,
                 CountryCode = countryCode,
@@ -1112,7 +937,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             
             return new EmvPaymentData
             {
-                MerchantGuid = "A000000677010111", // EMVCo default GUID
+                MerchantGuid = "A000000677010111", // Example: PromptPay (Thailand)
                 MerchantCategoryCode = "6012", // Financial Institutions
                 CurrencyCode = currencyCode,
                 CountryCode = countryCode,
@@ -1131,7 +956,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             return new EmvPaymentData
             {
-                MerchantGuid = "A000000677010111", // EMVCo default GUID
+                MerchantGuid = "A000000677010111", // Example: PromptPay (Thailand)
                 MerchantCategoryCode = "5399", // Internet services
                 CurrencyCode = currencyCode,
                 CountryCode = countryCode,
@@ -1152,14 +977,13 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             return new EmvPaymentData
             {
-                MerchantGuid = "A000000677010111", // EMVCo default GUID
+                MerchantGuid = "A000000677010111", // Example: PromptPay (Thailand)
                 MerchantCategoryCode = retailCategory, // Retail categories
                 CurrencyCode = currencyCode,
                 CountryCode = countryCode,
                 MerchantName = merchantName,
                 MerchantCity = merchantCity,
-                Amount = amount,
-                PointOfInitiationMethod = "11" // Static for retail
+                Amount = amount
             };
         }
 
@@ -1171,14 +995,13 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             return new EmvPaymentData
             {
-                MerchantGuid = "A000000677010111", // EMVCo default GUID
+                MerchantGuid = "A000000677010111", // Example: PromptPay (Thailand)
                 MerchantCategoryCode = "5812", // Eating places, restaurants
                 CurrencyCode = currencyCode,
                 CountryCode = countryCode,
                 MerchantName = merchantName,
                 MerchantCity = merchantCity,
-                Amount = amount,
-                PointOfInitiationMethod = "11" // Static for restaurants
+                Amount = amount
             };
         }
 
@@ -1190,14 +1013,13 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             return new EmvPaymentData
             {
-                MerchantGuid = "A000000677010111", // EMVCo default GUID
+                MerchantGuid = "A000000677010111", // Example: PromptPay (Thailand)
                 MerchantCategoryCode = transportType, // Transportation
                 CurrencyCode = currencyCode,
                 CountryCode = countryCode,
                 MerchantName = merchantName,
                 MerchantCity = merchantCity,
-                Amount = amount,
-                PointOfInitiationMethod = "11" // Static for transportation
+                Amount = amount
             };
         }
 
@@ -1212,7 +1034,15 @@ namespace Kalyxo.Tessera.Core.Utilities
                    MerchantCategoryCode.Length == 4 &&
                    CurrencyCode.Length == 3 &&
                    CountryCode.Length == 2 &&
-                   Amount >= 0;
+                   Amount >= 0 &&
+                   EmvQrCode.FitsCurrency(Amount, CurrencyCode);
+        }
+
+        internal EmvPaymentData WithMethod(string method)
+        {
+            var copy = (EmvPaymentData)MemberwiseClone();
+            copy.PointOfInitiationMethod = method;
+            return copy;
         }
 
         /// <summary>

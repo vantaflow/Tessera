@@ -12,7 +12,7 @@ env:
   SOLUTION: Kalyxo.Tessera.sln
   # Nombre minimal de tests réellement exécutés : le total actuel. À relever quand des tests
   # sont ajoutés ; ne jamais le baisser.
-  SEUIL_TESTS: 376
+  SEUIL_TESTS: 468
 
 jobs:
   build-test:
