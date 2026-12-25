@@ -27,15 +27,15 @@ gh attestation verify "$travail/tessera-linux-x64.tar.gz" --repo "$depot" \
 
 # Les scripts lancés sous root viennent du commit relu, pas de l'archive : une dépendance piégée aurait pu les y modifier
 mkdir "$travail/outils"
-for script in installer.sh copier-base.sh; do
+for script in installer.sh copier-base.sh copier-dehors.sh surveiller.sh; do
   gh api -H "Accept: application/vnd.github.raw" "repos/$depot/contents/deploy/$script?ref=$commit" > "$travail/outils/$script"
   bash -n "$travail/outils/$script"
 done
 
 distant=$(ssh "$serveur" mktemp -d)
-scp -q "$travail/tessera-linux-x64.tar.gz" "$travail/outils/installer.sh" "$travail/outils/copier-base.sh" "$serveur:$distant/"
+scp -q "$travail/tessera-linux-x64.tar.gz" "$travail"/outils/*.sh "$serveur:$distant/"
 # shellcheck disable=SC2029  # le chemin distant est bien développé ici
-ssh "$serveur" "sudo install -D -o root -g root -m 0755 -t /opt/tessera/outils '$distant/installer.sh' '$distant/copier-base.sh'"
+ssh "$serveur" "sudo install -D -o root -g root -m 0755 -t /opt/tessera/outils '$distant'/*.sh"
 code=0
 # shellcheck disable=SC2029  # le chemin distant est bien développé ici
 ssh "$serveur" sudo /opt/tessera/outils/installer.sh "$distant/tessera-linux-x64.tar.gz" || code=$?

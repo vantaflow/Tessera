@@ -53,6 +53,7 @@ verifier "l'attestation porte sur ce commit" note "--source-digest $COMMIT"
 verifier "elle porte sur main" note "--source-ref refs/heads/main"
 verifier "elle porte sur ce workflow" note "--signer-workflow vantaflow/Tessera/.github/workflows/ci.yml"
 verifier "les scripts lancés sous root viennent de ce commit" note "contents/deploy/installer.sh?ref=$COMMIT"
-verifier "les scripts du serveur sont remplacés" note "/opt/tessera/outils '/tmp/distant/installer.sh'"
+verifier "les scripts du serveur sont remplacés" note "/opt/tessera/outils '/tmp/distant'/*.sh"
+verifier "les quatre sont pris dans le commit" test "$(grep -c "contents/deploy/" "$JOURNAL")" = 4
 verifier "un échec sur le serveur est rendu" refuse INSTALLATION=1
 echo "Déploiement depuis le poste : tout est passé."

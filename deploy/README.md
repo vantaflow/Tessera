@@ -36,7 +36,7 @@ relever `global.json`, puis déployer.
 Il faut un dépôt rclone chiffré (`rclone crypt`), réglé pour root, et une commande qui envoie une alerte
 (`<titre> <priorité> <étiquette> <message>`).
 
-1. Copier `copier-dehors.sh` et `surveiller.sh` dans `/opt/tessera/outils`, et les quatre unités `tessera-dehors.*` et
+1. Copier les quatre unités `tessera-dehors.*` et
    `tessera-veille.*` dans `/etc/systemd/system`.
 2. Régler par des fichiers propres au serveur : `TESSERA_DEHORS` dans `tessera-dehors.service.d/serveur.conf`,
    `TESSERA_ALERTE` dans `tessera-veille.service.d/serveur.conf`, et `OnFailure=` pour `tessera-copie` et `tessera-dehors`.
