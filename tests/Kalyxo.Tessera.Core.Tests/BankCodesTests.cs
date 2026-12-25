@@ -137,7 +137,9 @@ public class BankCodesTests
     [InlineData("DEUTZZFF", BankCodeError.Country)]
     [InlineData("DEUTDEF", BankCodeError.Format)]
     [InlineData("DEUTDEFF50", BankCodeError.Format)]
-    [InlineData("1EUTDEFF", BankCodeError.Format)]
+    [InlineData("1EUTDEFF", BankCodeError.None)]          // ISO 9362:2014 : chiffres admis avant le pays
+    [InlineData("1822DEFF", BankCodeError.None)]
+    [InlineData("DEUTD1FF", BankCodeError.Format)]
     [InlineData("DEUT1EFF", BankCodeError.Format)]
     [InlineData("DEUTDEF-", BankCodeError.Format)]
     [InlineData("ДEUTDEFF", BankCodeError.Format)]

@@ -99,7 +99,8 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
 
         /// <summary>
-        /// Checks a BIC (SWIFT code): 8 or 11 characters, and a country that exists. White space and case are ignored.
+        /// Checks a BIC (SWIFT code): 8 or 11 characters, and a country that exists. The four characters before the
+        /// country may include digits (ISO 9362:2014). White space and case are ignored.
         /// </summary>
         /// <returns>None when the BIC is valid, otherwise Format or Country.</returns>
         public static BankCodeError CheckBic(string bic)
@@ -107,7 +108,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             var text = Normalize(bic);
             if ((text.Length != 8 && text.Length != 11)
                 || !text.All(IsUpperLetterOrDigit)
-                || !text.Take(6).All(char.IsAsciiLetterUpper))
+                || !text.Substring(4, 2).All(char.IsAsciiLetterUpper))
                 return BankCodeError.Format;
 
             return Countries.Contains(text.Substring(4, 2)) ? BankCodeError.None : BankCodeError.Country;

@@ -34,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   countries that issue IBANs without being in the official registry (Morocco, Algeria, most of West
   and Central Africa...) are accepted.
 - An IBAN whose key is 00, 01 or 99 is refused: these keys are never issued.
-- `IsValidBic` refuses a country that does not exist.
+- `IsValidBic` refuses a country that does not exist, and accepts digits in the first four characters
+  (ISO 9362:2014).
 - `GetCurrencyDescription` knows every active currency; 532, 947 and 948 had the wrong name.
 - Removed `EmvCodes.Currencies`, a partial copy: use `Currencies`.
 

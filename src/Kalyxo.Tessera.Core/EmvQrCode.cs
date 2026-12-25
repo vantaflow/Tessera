@@ -380,13 +380,17 @@ namespace Kalyxo.Tessera.Core.Utilities
         private static bool ReadMerchantAccount(EmvPaymentData data, string tag, string value)
         {
             var isAccount = string.CompareOrdinal(tag, "26") >= 0 && string.CompareOrdinal(tag, "51") <= 0;
-            if (!isAccount || !string.IsNullOrEmpty(data.MerchantGuid))
+            if (!isAccount)
                 return true;
 
-            if (ReadFields(value, out var fields) != EmvQrCodeError.None)
+            // Every account must be readable and name its network, even those that are not returned
+            if (ReadFields(value, out var fields) != EmvQrCodeError.None || !fields.Exists(field => field.Tag == "00"))
                 return false;
 
-            data.MerchantGuid = fields.Find(field => field.Tag == "00").Value ?? string.Empty;
+            if (!string.IsNullOrEmpty(data.MerchantGuid))
+                return true;
+
+            data.MerchantGuid = fields.Find(field => field.Tag == "00").Value;
             data.MerchantIdentifier = fields.Find(field => field.Tag == "01").Value ?? string.Empty;
             return true;
         }

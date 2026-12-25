@@ -216,6 +216,11 @@ public class EmvQrCodeTests
         Assert.Equal(EmvQrCodeError.Format, Lire("54041000", devise: "530295").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire(compte: "").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire(compte: "2904ABCD").Error);
+        Assert.Equal(EmvQrCodeError.Format, Lire(compte: "2609010512345").Error);                    // compte sans réseau (sous-champ 00)
+        Assert.Equal(EmvQrCodeError.Format, Lire(compte: "2609010512345" + "27080004ABCD").Error);   // le second ne le remplace pas
+        Assert.Equal(EmvQrCodeError.Format, Lire(compte: "26080004ABCD" + "2703XYZ").Error);         // second compte illisible
+        Assert.Equal("ABCD", Lire(compte: "26080004ABCD" + "27080004EFGH").Data!.MerchantGuid);
+        Assert.Equal(10m, Lire("540310.").Data!.Amount);                                             // EMVCo admet « 10. »
         Assert.Equal(EmvQrCodeError.Format, Lire(categorie: "").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire(categorie: "520459A9").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire(pays: "").Error);
