@@ -2,6 +2,8 @@
 [Unit]
 Description=Tessera - API de validation, de paiement et de dates
 After=network.target
+# Une version qui plante en boucle ne doit pas empêcher le retour à la précédente (5 démarrages en 10 s par défaut)
+StartLimitIntervalSec=0
 
 [Service]
 User=tessera

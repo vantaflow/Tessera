@@ -109,4 +109,23 @@ public class DocumentationTests
         Assert.Equal(await premier.Content.ReadAsStringAsync(), await serveur.Client.GetStringAsync("/openapi/v1.json?x=1"));
         Assert.Equal(HttpStatusCode.NotFound, (await serveur.Client.GetAsync("/openapi/v2.json")).StatusCode);
     }
+
+    [Fact]
+    public async Task Le_schema_d_erreur_publie_decrit_tous_les_champs_envoyes()
+    {
+        await using var serveur = await TestServer.StartAsync();
+        var client = serveur.ClientWith(serveur.Keys.Create("erreurs"));
+        var document = await LireDocument(serveur);
+        var champs = document["components"]!["schemas"]!["ErrorResponse"]!["properties"]!.AsObject().Select(champ => champ.Key).ToList();
+
+        var refus = await client.PostAsync("/v1/amounts/round", new StringContent("{\"amount\":\"x\",\"decimals\":2}", Encoding.UTF8, "application/json"));
+        var envoyes = JsonNode.Parse(await refus.Content.ReadAsStringAsync())!.AsObject().Select(champ => champ.Key).ToList();
+
+        Assert.Contains("code", envoyes);
+        Assert.Contains("errors", envoyes);
+        Assert.All(envoyes, champ => Assert.Contains(champ, champs));
+        var reponses = document["paths"]!["/v1/amounts/round"]!["post"]!["responses"]!;
+        Assert.All(new[] { "400", "401", "413", "415", "429" }, code => Assert.EndsWith("ErrorResponse",
+            (string?)reponses[code]!["content"]!["application/problem+json"]!["schema"]!["$ref"]));
+    }
 }

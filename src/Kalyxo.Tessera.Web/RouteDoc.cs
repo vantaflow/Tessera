@@ -22,14 +22,19 @@ public static class RouteDocs
     /// <summary>Documente une route. T est le type de la réponse.</summary>
     public static RouteHandlerBuilder Documented<T>(this RouteHandlerBuilder route, RouteDoc doc)
     {
-        return route
-            .WithSummary(doc.Title)
-            .WithDescription(doc.Description)
-            .Produces<T>()
-            .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized)
-            .ProducesProblem(StatusCodes.Status429TooManyRequests)
-            .WithMetadata(doc);
+        route.WithSummary(doc.Title).WithDescription(doc.Description).Produces<T>()
+            .ProducesError(StatusCodes.Status400BadRequest)
+            .ProducesError(StatusCodes.Status401Unauthorized)
+            .ProducesError(StatusCodes.Status429TooManyRequests);
+        if (doc.Request != null)
+            route.ProducesError(StatusCodes.Status413PayloadTooLarge).ProducesError(StatusCodes.Status415UnsupportedMediaType);
+
+        return route.WithMetadata(doc);
+    }
+
+    public static RouteHandlerBuilder ProducesError(this RouteHandlerBuilder route, int status)
+    {
+        return route.Produces<ErrorResponse>(status, "application/problem+json");
     }
 
     public static void AddRouteDocs(this IServiceCollection services)

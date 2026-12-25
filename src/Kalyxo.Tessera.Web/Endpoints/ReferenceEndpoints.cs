@@ -26,14 +26,14 @@ internal static class ReferenceEndpoints
             null,
             """{"countries": [{"iso2": "DZ", "iso3": "DZA", "name": "Algérie", "phoneCode": "213", "currency": "DZD", "capital": "Alger", "region": "Maghreb"}, {"iso2": "LY", "iso3": "LBY", "name": "Libye", "phoneCode": "218", "currency": "LYD", "capital": "Tripoli", "region": "Maghreb"}, {"iso2": "MA", "iso3": "MAR", "name": "Maroc", "phoneCode": "212", "currency": "MAD", "capital": "Rabat", "region": "Maghreb"}, {"iso2": "TN", "iso3": "TUN", "name": "Tunisie", "phoneCode": "216", "currency": "TND", "capital": "Tunis", "region": "Maghreb"}]}"""));
 
-        api.MapGet("/countries/{code}", FindCountry).ProducesProblem(StatusCodes.Status404NotFound).Documented<CountryResponse>(new RouteDoc(
+        api.MapGet("/countries/{code}", FindCountry).ProducesError(StatusCodes.Status404NotFound).Documented<CountryResponse>(new RouteDoc(
             "Find a country",
             "By its two-letter or three-letter ISO code, in capitals.",
             "/v1/countries/SN",
             null,
             """{"iso2":"SN","iso3":"SEN","name":"Sénégal","phoneCode":"221","currency":"XOF","capital":"Dakar","region":"UEMOA"}"""));
 
-        api.MapGet("/currencies/{code}/countries", ListCurrencyCountries).ProducesProblem(StatusCodes.Status404NotFound).Documented<CurrencyCountriesResponse>(new RouteDoc(
+        api.MapGet("/currencies/{code}/countries", ListCurrencyCountries).ProducesError(StatusCodes.Status404NotFound).Documented<CurrencyCountriesResponse>(new RouteDoc(
             "Find the countries of a currency",
             "By its ISO 4217 code, in capitals. decimals is the number of decimals of an amount in this currency.",
             "/v1/currencies/TND/countries",

@@ -73,6 +73,8 @@ public sealed class EndpointTests : IAsyncLifetime
     [InlineData("vat/validate", "{\"vatNumber\":\"GBGD001\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"GB\",\"checkDigitVerified\":false}")]
     [InlineData("vat/validate", "{\"vatNumber\":\"IE1A23456B\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"IE\",\"checkDigitVerified\":false}")]
     [InlineData("vat/validate", "{\"vatNumber\":\"ESK1234567L\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"ES\",\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"FR40303265045\",\"countryCode\":\"US\"}", "{\"valid\":false,\"reason\":\"country\",\"countryCode\":null,\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"\",\"countryCode\":\"FR\"}", "{\"valid\":false,\"reason\":\"invalid\",\"countryCode\":\"FR\",\"checkDigitVerified\":false}")]
     [InlineData("vat/validate", "{\"vatNumber\":\"US123456789\"}", "{\"valid\":false,\"reason\":\"country\",\"countryCode\":null,\"checkDigitVerified\":false}")]
     [InlineData("phone/parse", "{\"number\":\"77 123 45 67\",\"countryCode\":\"SN\"}",
         "{\"valid\":true,\"reason\":null,\"countryCode\":\"SN\",\"e164\":\"+221771234567\",\"national\":\"77 123 45 67\",\"international\":\"+221 77 123 45 67\",\"type\":\"mobile\"}")]
@@ -113,7 +115,12 @@ public sealed class EndpointTests : IAsyncLifetime
             var e164 = bibliotheque.Format(bibliotheque.GetExampleNumber(code), PhoneNumberFormat.E164);
             var (_, corps) = await Envoyer("phone/parse", JsonSerializer.Serialize(new { number = e164 }));
             var chiffres = string.Concat(((string?)corps["international"] ?? "").Where(char.IsAsciiDigit));
-            return (string?)corps["e164"] == e164 && "+" + chiffres == e164 ? null : code;
+            if ((string?)corps["e164"] != e164 || "+" + chiffres != e164)
+                return code;
+
+            // La forme nationale, renvoyée avec son pays, redonne le même numéro : aucun chiffre n'est perdu
+            var (_, retour) = await Envoyer("phone/parse", JsonSerializer.Serialize(new { number = (string?)corps["national"], countryCode = code }));
+            return (string?)retour["e164"] == e164 ? null : code + " " + corps["national"];
         }));
 
         Assert.Empty(ecarts.Where(code => code != null));
@@ -354,7 +361,9 @@ public sealed class EndpointTests : IAsyncLifetime
     private async Task<JsonNode> LireQr(string champs, string compte = "29080004ABCD", string methode = "010211", string devise = "952")
     {
         var debut = "000201" + methode + compte + "520459995303" + devise + champs + "5802SN5908Boutique6005Dakar6304";
-        return (await Envoyer("emv-qr/parse", JsonSerializer.Serialize(new { payload = debut + EmvQrCode.Checksum(debut) }))).Corps;
+        var (statut, corps) = await Envoyer("emv-qr/parse", JsonSerializer.Serialize(new { payload = debut + EmvQrCode.Checksum(debut) }));
+        Assert.Equal(HttpStatusCode.OK, statut);
+        return corps;
     }
 
     [Fact]
@@ -435,5 +444,98 @@ public sealed class EndpointTests : IAsyncLifetime
         var (statut, corps) = await Envoyer(route, demande);
 
         Assert.True(statut == HttpStatusCode.BadRequest || (bool?)corps["valid"] == false, $"{statut} {corps.ToJsonString()}");
+    }
+
+    [Fact]
+    public async Task Un_compte_de_carte_est_reconnu_sans_etre_invente()
+    {
+        var carte = await LireQr("", compte: "0204ABCD");
+        Assert.True((bool)carte["valid"]!, carte.ToJsonString());
+        Assert.Null(carte["merchantAccount"]);
+        Assert.Equal("ABCD", (string?)(await LireQr("", compte: "51080004ABCD"))["merchantAccount"]!["guid"]);
+
+        Assert.Equal("10", (string?)(await LireQr("540210", devise: "978"))["amount"]);
+        Assert.False((bool)(await LireQr("5404100055020357010"))["valid"]!);
+        Assert.False((bool)(await LireQr("540410005502035703100"))["valid"]!);
+    }
+
+    [Theory]
+    [InlineData("application/json;charset=\"utf-8\"", HttpStatusCode.OK)]
+    [InlineData("application/json; charset=UTF-8", HttpStatusCode.OK)]
+    [InlineData("application/json;charset=foo", HttpStatusCode.UnsupportedMediaType)]
+    [InlineData("application/json;charset=", HttpStatusCode.UnsupportedMediaType)]
+    [InlineData("application/json;charset=utf-7", HttpStatusCode.UnsupportedMediaType)]
+    [InlineData("application/json;charset=utf-16", HttpStatusCode.UnsupportedMediaType)]
+    public async Task Le_charset_est_compris_ou_refuse_mais_ne_fait_jamais_une_erreur_500(string type, HttpStatusCode attendu)
+    {
+        using var contenu = new ByteArrayContent("{\"bic\":\"BNPAFRPP\"}"u8.ToArray());
+        contenu.Headers.TryAddWithoutValidation("Content-Type", type);
+
+        Assert.Equal(attendu, (await _client.PostAsync("/v1/bic/validate", contenu)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Pacific/Apia", "2011-12-30T12:00:00")]
+    [InlineData("Europe/Moscow", "2011-03-27T02:30:00")]
+    [InlineData("Asia/Pyongyang", "2018-05-04T23:45:00")]
+    [InlineData("America/New_York", "2026-03-08T02:30:00")]
+    public Task Une_heure_sautee_est_refusee_meme_quand_le_pays_change_de_fuseau(string fuseau, string heure)
+    {
+        return Refuser("time/convert", JsonSerializer.Serialize(new { dateTime = heure, from = fuseau, to = "UTC" }), "dateTime");
+    }
+
+    [Theory]
+    [InlineData("Europe/Moscow", "2014-10-26T01:30:00", "2014-10-25T21:30:00Z")]
+    [InlineData("America/Caracas", "2007-12-09T02:45:00", "2007-12-09T06:45:00Z")]
+    [InlineData("America/New_York", "2026-11-01T01:30:00", "2026-11-01T05:30:00Z")]
+    public async Task Une_heure_double_est_signalee_et_rend_la_premiere(string fuseau, string heure, string utc)
+    {
+        var (_, corps) = await Envoyer("time/convert", JsonSerializer.Serialize(new { dateTime = heure, from = fuseau, to = "UTC" }));
+
+        Assert.Equal((true, utc), ((bool?)corps["ambiguous"], (string?)corps["utc"]));
+    }
+
+    [Fact]
+    public async Task L_ecriture_d_un_fuseau_ne_depend_pas_des_appels_precedents()
+    {
+        Assert.Equal(HttpStatusCode.OK, (await Envoyer("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"Asia/Tokyo\",\"to\":\"UTC\"}")).Statut);
+        await Refuser("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"asia/tokyo\",\"to\":\"UTC\"}", "from");
+    }
+
+    [Fact]
+    public async Task Les_bornes_annoncees_sont_acceptees_et_la_suivante_refusee()
+    {
+        async Task<HttpStatusCode> Ajouter(string date, int jours, int feries = 0) => (await Envoyer("business-days/add",
+            JsonSerializer.Serialize(new { date, days = jours, holidays = Enumerable.Repeat("2026-12-25", feries) }))).Statut;
+
+        Assert.Equal(HttpStatusCode.OK, await Ajouter("2000-01-03", 10000));
+        Assert.Equal(HttpStatusCode.BadRequest, await Ajouter("2000-01-03", 10001));
+        Assert.Equal(HttpStatusCode.OK, await Ajouter("2026-01-05", 1, 366));
+        Assert.Equal(HttpStatusCode.BadRequest, await Ajouter("2026-01-05", 1, 367));
+        Assert.Equal(HttpStatusCode.OK, await Ajouter("1900-01-01", 0));
+        Assert.Equal(HttpStatusCode.OK, await Ajouter("2200-12-30", 1));          // arrive au 31, dernier jour accepté
+        Assert.Equal(HttpStatusCode.BadRequest, await Ajouter("2200-12-31", 1));
+        Assert.Equal(HttpStatusCode.OK, await Ajouter("1900-01-02", -1));
+        Assert.Equal(HttpStatusCode.BadRequest, await Ajouter("1900-01-01", -1));
+    }
+
+    [Fact]
+    public async Task Une_cle_limitee_repasse_apres_l_attente_annoncee()
+    {
+        using var client = _serveur.ClientWith(_serveur.Keys.Create("bavarde"));
+        var reponses = await Task.WhenAll(Enumerable.Range(0, 120).Select(_ => client.GetAsync("/v1/countries/SN")));
+        var refus = reponses.First(reponse => reponse.StatusCode == HttpStatusCode.TooManyRequests);
+        Assert.True(refus.Headers.RetryAfter!.Delta >= TimeSpan.FromSeconds(1));
+
+        await Task.Delay(TimeSpan.FromSeconds(2));
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/v1/countries/SN")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Un_QR_ne_se_cree_ni_dans_un_pays_inexistant_ni_sans_reseau()
+    {
+        await Refuser("emv-qr", Qr.Replace("\"SN\"", "\"ZZ\"") + "}", "countryCode");
+        await Refuser("emv-qr", Qr.Replace("sn.exemple", " ") + "}", "merchantAccount.guid");
     }
 }

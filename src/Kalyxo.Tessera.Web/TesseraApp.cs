@@ -71,6 +71,7 @@ public static class TesseraApp
         app.UseRouting();
         app.UseApiKeys();
         app.UseRateLimiter();
+        app.UseUtf8Only();
 
         app.MapGet("/health", Health).ExcludeFromDescription();
         app.MapOpenApiDocument();

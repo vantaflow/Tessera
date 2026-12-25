@@ -176,4 +176,13 @@ public class BankCodesTests
     {
         Assert.Equal(BankCodeError.Format, BankCodes.CheckBic(bic));
     }
+
+    [Theory]
+    [InlineData("DE01370400440532013032")]
+    [InlineData("DE00370400440532013050")]
+    [InlineData("DE99370400440532013014")]
+    public void Une_cle_IBAN_jamais_emise_est_refusee_meme_si_la_division_tombe_juste(string iban)
+    {
+        Assert.Equal(BankCodeError.Checksum, BankCodes.CheckIban(iban));
+    }
 }

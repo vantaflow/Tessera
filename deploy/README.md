@@ -12,7 +12,7 @@ Le service tourne sur le serveur, derrière Caddy, sous l'utilisateur `tessera`.
 | Lire les journaux | `ssh vps sudo journalctl -u tessera` |
 
 Une version qui ne répond pas est retirée d'elle-même, et la précédente reprend. La base est copiée avant chaque bascule et
-chaque nuit à 3 h 30 (UTC), dans `/var/lib/tessera/copies` ; 14 copies sont gardées, **sur le même disque**.
+chaque nuit à 3 h 30 (UTC), dans `/var/lib/tessera/copies` ; 14 copies de chaque sorte sont gardées, **sur le même disque**.
 
 Restaurer une copie : la marche à suivre est en tête de `copier-base.sh`. **Les clés révoquées depuis cette copie
 redeviennent actives** : les révoquer de nouveau.

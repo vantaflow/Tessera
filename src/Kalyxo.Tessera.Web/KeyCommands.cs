@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 
 namespace Kalyxo.Tessera.Web;
 
@@ -26,10 +27,20 @@ public static class KeyCommands
         if (args is not ["keys", ..])
             return Fail(error, Usage);
 
-        var database = new Database(options.DataDirectory);
-        database.Initialize();
-        var keys = new ApiKeys(database);
+        try
+        {
+            var database = new Database(options.DataDirectory);
+            database.Initialize();
+            return Execute(args, new ApiKeys(database), output, error);
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or SqliteException)
+        {
+            return Fail(error, $"La base de {options.DataDirectory} ne s'ouvre pas. À lancer sous l'utilisateur du service : sudo -u tessera …");
+        }
+    }
 
+    private static int Execute(string[] args, ApiKeys keys, TextWriter output, TextWriter error)
+    {
         switch (args)
         {
             case [_, "create", var name] when name.Trim().Length is > 0 and <= MaxNameLength && !name.Any(char.IsControl):

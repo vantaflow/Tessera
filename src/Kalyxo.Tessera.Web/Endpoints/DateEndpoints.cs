@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 
 namespace Kalyxo.Tessera.Web.Endpoints;
@@ -49,6 +50,8 @@ internal static class DateEndpoints
             """{"dateTime":"2026-12-25T19:00:00","offset":"+05:30","utc":"2026-12-25T13:30:00Z","ambiguous":false}"""));
     }
 
+    private static readonly ConcurrentDictionary<string, string> ZoneNames = new(StringComparer.OrdinalIgnoreCase);
+
     private static AddDaysResponse Add(AddDaysRequest request)
     {
         var date = ReadDate(request.Date, "date");
@@ -97,13 +100,13 @@ internal static class DateEndpoints
 
         var from = ReadZone(request.From, "from");
         var to = ReadZone(request.To, "to");
-        if (from.IsInvalidTime(local))
+        var offsets = OffsetsOf(local, from);
+        if (offsets.Count == 0)
             throw new InvalidInputException("dateTime", "This time does not exist in the zone: clocks moved forward.");
 
         // Quand l'heure recule, elle existe deux fois : la première occurrence est celle du plus grand décalage
-        var ambiguous = from.IsAmbiguousTime(local);
-        var offset = ambiguous ? from.GetAmbiguousTimeOffsets(local).Max() : from.GetUtcOffset(local);
-        var instant = new DateTimeOffset(local, offset);
+        var ambiguous = offsets.Count > 1;
+        var instant = new DateTimeOffset(local, offsets.Max());
         var converted = TimeZoneInfo.ConvertTime(instant, to);
 
         return new ConvertTimeResponse(
@@ -111,6 +114,21 @@ internal static class DateEndpoints
             converted.ToString("zzz", CultureInfo.InvariantCulture),
             instant.UtcDateTime.ToString(TimeFormat + "'Z'", CultureInfo.InvariantCulture),
             ambiguous);
+    }
+
+    /// <summary>
+    /// Décalages pour lesquels cette heure locale existe : aucun, un ou deux. IsInvalidTime et IsAmbiguousTime ne voient
+    /// que l'heure d'été : elles ignorent un pays qui change de fuseau (Samoa a sauté le 30 décembre 2011).
+    /// </summary>
+    private static List<TimeSpan> OffsetsOf(DateTime local, TimeZoneInfo zone)
+    {
+        // L'heure UTC cherchée est à moins de 16 heures de l'heure locale : tout décalage possible est en vigueur dans cet intervalle
+        var asUtc = DateTime.SpecifyKind(local, DateTimeKind.Utc);
+        return Enumerable.Range(-16, 33)
+            .Select(hours => zone.GetUtcOffset(asUtc.AddHours(hours)))
+            .Distinct()
+            .Where(offset => zone.GetUtcOffset(asUtc - offset) == offset)
+            .ToList();
     }
 
     private static Func<DateOnly, bool> ClosedDays(IReadOnlyList<string>? restDays, IReadOnlyList<string>? holidays)
@@ -152,7 +170,9 @@ internal static class DateEndpoints
         var isSafe = id.Length is > 0 and <= 64 && char.IsAsciiLetter(id[0])
             && parts.All(part => part.Length > 0 && part.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '+'))
             && parts[0] is not ("posix" or "right" or "localtime" or "posixrules");
-        return isSafe && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId
+
+        // .NET retrouve un fuseau déjà lu sans tenir compte de la casse : « asia/tokyo » dépendrait des appels précédents
+        return isSafe && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId && ZoneNames.GetOrAdd(id, id) == id
             ? zone
             : throw new InvalidInputException(field, "An IANA time zone is expected, such as \"Africa/Dakar\".");
     }

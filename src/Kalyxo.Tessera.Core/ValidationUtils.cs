@@ -199,8 +199,16 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// <param name="countryCode">Country; needed when the number has no prefix.</param>
         public static VatNumberCheck CheckVatNumber(string vatNumber, string? countryCode = null)
         {
-            if (string.IsNullOrWhiteSpace(vatNumber))
+            var isCountryGiven = !string.IsNullOrWhiteSpace(countryCode);
+            if (isCountryGiven)
+                countryCode = VatRules.NormalizeCountry(countryCode!.Trim().ToUpperInvariant());
+
+            // Without a known country, nothing can be checked; a number without a country may still have a prefix
+            if (isCountryGiven && !VatRules.IsKnownCountry(countryCode!))
                 return new VatNumberCheck(false, null, false);
+
+            if (string.IsNullOrWhiteSpace(vatNumber))
+                return new VatNumberCheck(false, isCountryGiven ? countryCode : null, false);
 
             // Separators are ignored: any white space (non-breaking spaces included), hyphens and dots
             vatNumber = new string(vatNumber.Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '.').ToArray())
@@ -210,7 +218,7 @@ namespace Kalyxo.Tessera.Core.Utilities
                 ? VatRules.NormalizeCountry(vatNumber.Substring(0, 2))
                 : null;
 
-            if (string.IsNullOrWhiteSpace(countryCode))
+            if (!isCountryGiven)
             {
                 // No country code provided: the two-letter prefix is the country.
                 // A number without prefix cannot be checked: the country must be given.
@@ -222,8 +230,6 @@ namespace Kalyxo.Tessera.Core.Utilities
             }
             else
             {
-                countryCode = VatRules.NormalizeCountry(countryCode.Trim().ToUpperInvariant());
-
                 // A number carrying the prefix of another country is refused. This comes first because a French
                 // key may be two letters: without it, "DE123456789" given as French would pass on its format.
                 if (prefix != null && prefix != countryCode && VatRules.IsKnownCountry(prefix))
@@ -235,11 +241,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             }
 
             // Format and, where the rule is known, check digit of the country; unknown country: false
-            if (!VatRules.IsKnownCountry(countryCode))
+            if (!VatRules.IsKnownCountry(countryCode!))
                 return new VatNumberCheck(false, null, false);
 
-            var isValid = VatRules.IsValid(countryCode, vatNumber);
-            return new VatNumberCheck(isValid, countryCode, isValid && VatRules.HasCheckedKey(countryCode, vatNumber));
+            var isValid = VatRules.IsValid(countryCode!, vatNumber);
+            return new VatNumberCheck(isValid, countryCode, isValid && VatRules.HasCheckedKey(countryCode!, vatNumber));
         }
 
         #endregion

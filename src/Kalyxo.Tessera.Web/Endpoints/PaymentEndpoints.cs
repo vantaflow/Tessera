@@ -89,6 +89,12 @@ internal static class PaymentEndpoints
         if (currency == null || currency.Code != request.Currency)
             throw new InvalidInputException("currency", "An ISO 4217 code in capitals is expected, such as \"XOF\".");
 
+        if (!BankCodes.IsCountry(request.CountryCode))
+            throw new InvalidInputException("countryCode", "An ISO 3166 code in capitals is expected, such as \"SN\".");
+
+        if (string.IsNullOrWhiteSpace(request.MerchantAccount.Guid))
+            throw new InvalidInputException("merchantAccount.guid", "Without it, the QR code does not say which network is used.");
+
         if (string.IsNullOrWhiteSpace(request.MerchantAccount.Id))
             throw new InvalidInputException("merchantAccount.id", "Without it, the QR code does not say who is paid.");
 

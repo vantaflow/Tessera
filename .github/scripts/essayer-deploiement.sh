@@ -13,7 +13,8 @@ export TESSERA_ESSAIS=10
 arreter() { if [ -f "$PID" ]; then kill "$(cat "$PID")" 2>/dev/null || true; rm -f "$PID"; fi; }
 trap 'arreter; rm -rf "$essai"' EXIT
 
-mkdir -p "$TESSERA_DATA" "$TESSERA_RACINE/outils" "$essai/bin" "$essai/bonne" "$essai/mauvaise"
+mkdir -p "$TESSERA_DATA" "$TESSERA_RACINE/outils" "$essai/bin" "$essai/bonne" "$essai/mauvaise" "$essai/fuseaux/Europe" "$essai/fuseaux/Africa"
+touch "$essai/fuseaux/Europe/Paris" "$essai/fuseaux/Africa/Dakar"          # il manque US/Eastern
 cp "$depot/deploy/copier-base.sh" "$depot/deploy/installer.sh" "$TESSERA_RACINE/outils/"
 chmod +x "$TESSERA_RACINE"/outils/*.sh
 export TESSERA_UTILISATEUR="${SUDO_USER:-}"
@@ -48,6 +49,16 @@ export PATH="$essai/bin:$PATH"
 cp -R "$publie/." "$essai/bonne/"
 chmod u+s "$essai/bonne/tessera"          # droit dangereux que l'installation doit retirer
 tar -czf "$essai/bonne.tar.gz" -C "$essai/bonne" .
+# Une version qui répond, mais pas avec le numéro annoncé
+cp -R "$essai/bonne" "$essai/autre"
+mv "$essai/autre/tessera" "$essai/autre/tessera-vrai"
+cat > "$essai/autre/tessera" <<'FIN'
+#!/usr/bin/env bash
+[ "${1:-}" = "version" ] && { echo "8.8.8"; exit 0; }
+exec "$(dirname "$0")/tessera-vrai"
+FIN
+chmod +x "$essai/autre/tessera"
+tar -czf "$essai/autre.tar.gz" -C "$essai/autre" .
 tar -czf "$essai/mauvaise.tar.gz" -C "$essai/mauvaise" .
 echo "rien" > "$essai/abimee.tar.gz"
 installer="$TESSERA_RACINE/outils/installer.sh"
@@ -69,7 +80,7 @@ verifier "le programme livré n'est pas lancé sous root" test "$(cat "$TESSERA_
 premiere=$(en_service)
 comme "$TESSERA_RACINE/current/tessera" keys create essai >/dev/null 2>&1
 
-verifier "un fuseau manquant arrête tout" env TESSERA_FUSEAUX="$essai" bash -c '! bash "$0" "$1" 2>/dev/null' "$installer" "$essai/bonne.tar.gz"
+verifier "un fuseau manquant arrête tout" env TESSERA_FUSEAUX="$essai/fuseaux" bash -c '! bash "$0" "$1" 2>/dev/null' "$installer" "$essai/bonne.tar.gz"
 verifier "une archive abîmée est refusée" refuse "$essai/abimee.tar.gz"
 verifier "rien n'a changé" test "$(en_service)" = "$premiere"
 
@@ -77,7 +88,17 @@ verifier "une version qui ne répond pas est refusée" refuse "$essai/mauvaise.t
 verifier "l'ancienne est de nouveau en service" dit "l'ancienne est de nouveau en service"
 verifier "elle répond" repond
 verifier "c'est bien elle" test "$(en_service)" = "$premiere"
-verifier "la base a été copiée avant la bascule" test -n "$(ls "$TESSERA_DATA/copies")"
+verifier "la base a été copiée" test -n "$(find "$TESSERA_DATA/copies" -name 'bascule-*.db')"
+verifier "une version au mauvais numéro est refusée" refuse "$essai/autre.tar.gz"
+verifier "l'ancienne répond toujours" repond
+
+mv "$TESSERA_RACINE/outils/copier-base.sh" "$essai/copier-base.sh"
+printf '#!/usr/bin/env bash\nexit 1\n' > "$TESSERA_RACINE/outils/copier-base.sh"
+chmod +x "$TESSERA_RACINE/outils/copier-base.sh"
+verifier "sans copie de la base, pas de bascule" refuse "$essai/bonne.tar.gz"
+verifier "le message le dit" dit "La base n'a pas pu être copiée"
+verifier "rien n'a changé" test "$(en_service)" = "$premiere"
+mv "$essai/copier-base.sh" "$TESSERA_RACINE/outils/copier-base.sh"
 
 bash "$installer" "$essai/bonne.tar.gz"
 seconde=$(en_service)
@@ -86,13 +107,19 @@ bash "$installer" --retour
 verifier "le retour rend la première" test "$(en_service)" = "$premiere"
 verifier "elle répond après le retour" repond
 
+cp "$essai/mauvaise/tessera" "$seconde/tessera"
+verifier "un retour vers une version cassée est annulé" refuse --retour
+verifier "la version quittée est de nouveau en service" test "$(en_service)" = "$premiere"
+verifier "elle répond toujours" repond
+
 # Copies pendant des écritures, puis restauration réelle
 for i in $(seq 1 20); do comme "$TESSERA_RACINE/current/tessera" keys create "cle $i" >/dev/null 2>&1; done &
 ecritures=$!
 for _ in $(seq 1 16); do comme bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA" >/dev/null; done
 wait "$ecritures"
 copie=$(comme bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA")
-verifier "14 copies au plus" test "$(find "$TESSERA_DATA/copies" -name '*.db' | wc -l | tr -d ' ')" = 14
+verifier "14 copies au plus" test "$(find "$TESSERA_DATA/copies" -name 'comptes-*.db' | wc -l | tr -d ' ')" = 14
+verifier "les copies de bascule sont comptées à part" test -n "$(find "$TESSERA_DATA/copies" -name 'bascule-*.db')"
 verifier "aucune copie partielle" test -z "$(find "$TESSERA_DATA/copies" -name '*.partiel')"
 arreter; sleep 0.5
 rm -f "$TESSERA_DATA"/comptes.db*

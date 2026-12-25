@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading.RateLimiting;
+using Microsoft.Net.Http.Headers;
 
 namespace Kalyxo.Tessera.Web;
 
@@ -57,6 +58,29 @@ public static partial class RequestGuard
             }
 
             context.Items[KeyItem] = key;
+            await next(context);
+        });
+    }
+
+    /// <summary>
+    /// JSON s'écrit en UTF-8. Le cadre ne comprend ni « charset="utf-8" » entre guillemets, pourtant permis, ni un
+    /// charset inconnu : il échouerait en 500.
+    /// </summary>
+    public static void UseUtf8Only(this WebApplication app)
+    {
+        app.Use(async (context, next) =>
+        {
+            if (MediaTypeHeaderValue.TryParse(context.Request.ContentType, out var type) && type.Charset.HasValue)
+            {
+                if (!HeaderUtilities.RemoveQuotes(type.Charset).Equals("utf-8", StringComparison.OrdinalIgnoreCase))
+                {
+                    await Problems.FromStatus(StatusCodes.Status415UnsupportedMediaType).ExecuteAsync(context);
+                    return;
+                }
+
+                context.Request.ContentType = type.MediaType.Value;
+            }
+
             await next(context);
         });
     }

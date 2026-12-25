@@ -93,7 +93,9 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (!candidates.Exists(structure => Matches(account, structure)))
                 return BankCodeError.Structure;
 
-            return HasValidKey(text) ? BankCodeError.None : BankCodeError.Checksum;
+            // Keys are computed as 98 minus a remainder: 00, 01 and 99 are never issued, but can pass the division
+            var isIssuedKey = text.Substring(2, 2) is not ("00" or "01" or "99");
+            return isIssuedKey && HasValidKey(text) ? BankCodeError.None : BankCodeError.Checksum;
         }
 
         /// <summary>
@@ -109,6 +111,14 @@ namespace Kalyxo.Tessera.Core.Utilities
                 return BankCodeError.Format;
 
             return Countries.Contains(text.Substring(4, 2)) ? BankCodeError.None : BankCodeError.Country;
+        }
+
+        /// <summary>
+        /// True for a two-letter country code of ISO 3166, in capitals, or XK (Kosovo).
+        /// </summary>
+        public static bool IsCountry(string countryCode)
+        {
+            return countryCode != null && Countries.Contains(countryCode);
         }
 
         /// <summary>

@@ -49,7 +49,7 @@ demarrer() {
 
 copier_base() {
   [ -f "$donnees/comptes.db" ] || return 0
-  en_utilisateur "$racine/outils/copier-base.sh" "$donnees"
+  en_utilisateur "$racine/outils/copier-base.sh" "$donnees" bascule
 }
 
 archive="${1:-}"
@@ -63,8 +63,11 @@ if [ "$archive" = "--retour" ]; then
   copier_base
   pointer "$actuelle" "$cible"
   pointer "$precedente" "$quittee"
-  demarrer "$cible" || echec "La version précédente ne répond pas non plus : voir journalctl -u tessera."
-  exit 0
+  demarrer "$cible" && exit 0
+  pointer "$actuelle" "$quittee"
+  pointer "$precedente" "$cible"
+  demarrer "$quittee" || echec "Aucune des deux versions ne répond : voir journalctl -u tessera."
+  echec "La version précédente ne répond pas : celle d'avant le retour est de nouveau en service."
 fi
 
 [ -f "$archive" ] || echec "Usage : installer.sh <archive.tar.gz> | --retour"
