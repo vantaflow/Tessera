@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   countries that issue IBANs without being in the official registry (Morocco, Algeria, most of West
   and Central Africa...) are accepted.
 - `IsValidBic` refuses a country that does not exist.
+- `GetCurrencyDescription` knows every active currency; 532, 947 and 948 had the wrong name.
+- Removed `EmvCodes.Currencies`, a partial copy: use `Currencies`.
 
 ### Added
 - `Kalyxo.Tessera.Web`: the HTTP API of Tessera (validation, countries and currencies, phone numbers,

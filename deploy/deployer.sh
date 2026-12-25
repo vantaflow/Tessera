@@ -15,18 +15,24 @@ trap 'rm -rf "$travail"' EXIT
 
 # Seulement la livraison du dernier commit : sinon un correctif encore en construction serait cru déployé
 commit=$(gh api "repos/$depot/commits/main" --jq .sha)
-execution=$(gh run list --repo "$depot" --workflow livraison.yml --branch main --event push --status success \
+execution=$(gh run list --repo "$depot" --workflow ci.yml --branch main --event push --status success \
   --commit "$commit" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-[ -n "$execution" ] || { echo "La livraison de main (${commit:0:7}) n'est pas terminée, ou a échoué. Rien n'a été changé." >&2; exit 1; }
+[ -n "$execution" ] || { echo "La CI de main (${commit:0:7}) n'est pas terminée, ou a échoué. Rien n'a été changé." >&2; exit 1; }
 echo "Version à déployer : ${commit:0:7}"
 gh run download "$execution" --repo "$depot" --name tessera-linux-x64 --dir "$travail"
 
 # L'attestation prouve que l'archive vient de ce workflow, sur main : une archive d'une autre origine est refusée
 gh attestation verify "$travail/tessera-linux-x64.tar.gz" --repo "$depot" \
-  --signer-workflow "$depot/.github/workflows/livraison.yml" --source-ref refs/heads/main --source-digest "$commit"
+  --signer-workflow "$depot/.github/workflows/ci.yml" --source-ref refs/heads/main --source-digest "$commit"
+
+# Les scripts du serveur sont remplacés par ceux de cette version
+mkdir "$travail/outils"
+tar -xzf "$travail/tessera-linux-x64.tar.gz" -C "$travail" ./outils/installer.sh ./outils/copier-base.sh
 
 distant=$(ssh "$serveur" mktemp -d)
-scp -q "$travail/tessera-linux-x64.tar.gz" "$serveur:$distant/"
+scp -q "$travail/tessera-linux-x64.tar.gz" "$travail/outils/installer.sh" "$travail/outils/copier-base.sh" "$serveur:$distant/"
+# shellcheck disable=SC2029  # le chemin distant est bien développé ici
+ssh "$serveur" "sudo install -D -o root -g root -m 0755 -t /opt/tessera/outils '$distant/installer.sh' '$distant/copier-base.sh'"
 code=0
 # shellcheck disable=SC2029  # le chemin distant est bien développé ici
 ssh "$serveur" sudo /opt/tessera/outils/installer.sh "$distant/tessera-linux-x64.tar.gz" || code=$?

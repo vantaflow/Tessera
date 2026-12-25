@@ -62,12 +62,13 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             return countryCode switch
             {
-                "BG" or "CY" or "CZ" or "EE" or "LT" or "LV" or "MT" or "RO" or "SI" => false,
+                "AT" or "BE" or "DE" or "DK" or "EL" or "FI" or "HR" or "HU" or "IT" or "LU" or "NL" or "PL" or "PT" or "SE" or "SK" => true,
                 "ES" => "KLM".IndexOf(number[0]) < 0,
                 "FR" => IsAsciiDigits(number.Substring(0, 2)),
                 "GB" => number.Length != 5,
                 "IE" => char.IsAsciiDigit(number[1]),
-                _ => true
+                // Format only, and any country added without being listed here: never claim a check that was not made
+                _ => false
             };
         }
 

@@ -243,7 +243,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             var currencies = new Dictionary<string, string>
             {
                 // Africa
+                ["008"] = "Albanian Lek (ALL)",
                 ["012"] = "Algerian Dinar (DZD)",
+                ["396"] = "Arab Accounting Dinar (XAD)",
+                ["927"] = "Unidad Previsional (UYW)",
+                ["970"] = "Unidad de Valor Real (COU)",
                 ["032"] = "Argentine Peso (ARS)",
                 ["036"] = "Australian Dollar (AUD)",
                 ["044"] = "Bahamian Dollar (BSD)",
@@ -322,7 +326,7 @@ namespace Kalyxo.Tessera.Core.Utilities
                 ["512"] = "Omani Rial (OMR)",
                 ["516"] = "Namibian Dollar (NAD)",
                 ["524"] = "Nepalese Rupee (NPR)",
-                ["532"] = "Netherlands Antillean Guilder (ANG)",
+                ["532"] = "Caribbean Guilder (XCG)",
                 ["533"] = "Aruban Florin (AWG)",
                 ["548"] = "Vanuatu Vatu (VUV)",
                 ["554"] = "New Zealand Dollar (NZD)",
@@ -367,7 +371,6 @@ namespace Kalyxo.Tessera.Core.Utilities
                 ["882"] = "Samoan Tālā (WST)",
                 ["886"] = "Yemeni Rial (YER)",
                 ["901"] = "New Taiwan Dollar (TWD)",
-                ["923"] = "Eritrean Nakfa (ERN)",
                 ["924"] = "Zimbabwe Gold (ZWG)",
                 ["925"] = "Sierra Leonean Leone (SLE)",
                 ["926"] = "Venezuelan Bolívar Digital (VED)",
@@ -386,8 +389,8 @@ namespace Kalyxo.Tessera.Core.Utilities
                 ["943"] = "Mozambican Metical (MZN)",
                 ["944"] = "Azerbaijani Manat (AZN)",
                 ["946"] = "Romanian Leu (RON)",
-                ["947"] = "Swiss Franc WIR (CHW)",
-                ["948"] = "Euro WIR (CHE)",
+                ["947"] = "WIR Euro (CHE)",
+                ["948"] = "WIR Franc (CHW)",
                 ["949"] = "Turkish Lira (TRY)",
                 ["950"] = "Central African CFA Franc (XAF)",
                 ["951"] = "East Caribbean Dollar (XCD)",
@@ -412,7 +415,6 @@ namespace Kalyxo.Tessera.Core.Utilities
                 ["985"] = "Polish Złoty (PLN)",
                 ["986"] = "Brazilian Real (BRL)",
                 ["990"] = "Chilean Unidad de Fomento (CLF)",
-                ["994"] = "Venezuelan Petro (VED)",
                 ["997"] = "US Dollar (Next day) (USN)",
                 ["999"] = "No currency (XXX)"
             };

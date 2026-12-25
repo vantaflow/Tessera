@@ -1,7 +1,7 @@
 # Déploiement
 
 Le service tourne sur le serveur, derrière Caddy, sous l'utilisateur `tessera`. GitHub construit et signe l'archive
-(`livraison.yml`) mais n'a aucun accès au serveur : c'est le poste du propriétaire qui déploie.
+(`ci.yml`, sur `main`) mais n'a aucun accès au serveur : c'est le poste du propriétaire qui déploie.
 
 | Besoin | Commande |
 |---|---|
@@ -24,8 +24,7 @@ relever `global.json`, puis déployer.
 
 1. DNS : enregistrement A `api.kalyxo.cc`.
 2. `apt install sqlite3 tzdata tzdata-legacy` ; `useradd --system --no-create-home --shell /usr/sbin/nologin tessera`.
-3. Copier `installer.sh` et `copier-base.sh` dans `/opt/tessera/outils` (propriétaire root, 0755).
-4. Copier les trois unités dans `/etc/systemd/system`, puis `systemctl daemon-reload` et
+3. Copier les trois unités dans `/etc/systemd/system`, puis `systemctl daemon-reload` et
    `systemctl enable tessera tessera-copie.timer`.
-5. `deploy/deployer.sh`, puis `systemctl start tessera-copie.timer`.
-6. Ajouter `Caddyfile.tessera` au Caddyfile, après copie ; `caddy validate`, puis `systemctl reload caddy`.
+4. `deploy/deployer.sh`, puis `systemctl start tessera-copie.timer`.
+5. Ajouter `Caddyfile.tessera` au Caddyfile, après copie ; `caddy validate`, puis `systemctl reload caddy`.

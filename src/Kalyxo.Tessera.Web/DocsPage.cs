@@ -81,7 +81,7 @@ public static class DocsPage
         return html.Append("</main></body></html>").ToString();
     }
 
-    private const string Introduction = """
+    private static readonly string Introduction = $"""
         <p>Send your access key with every call, from your server only: a key placed in a mobile application or a web page can be extracted.</p>
         <pre><code>Authorization: Bearer tsk_...</code></pre>
         <p>Requests and responses are JSON. <strong>Amounts and rates are strings</strong>, such as <code>"1000.50"</code>, so that no program rounds them. Nothing you send is stored or logged.</p>
@@ -90,8 +90,8 @@ public static class DocsPage
         <tr><td>400</td><td><code>invalid_request</code></td><td>Malformed request, or value out of range: <code>errors</code> names the field.</td></tr>
         <tr><td>401</td><td><code>invalid_key</code></td><td>The key is missing, unknown or revoked.</td></tr>
         <tr><td>404</td><td><code>not_found</code></td><td>Unknown route, country or currency.</td></tr>
-        <tr><td>413, 415</td><td><code>too_large</code>, <code>unsupported_media_type</code></td><td>Body over 16 KB, or not JSON.</td></tr>
-        <tr><td>429</td><td><code>rate_limited</code></td><td>Over 20 calls per second (40 at once). Wait for the seconds given by <code>Retry-After</code>.</td></tr>
+        <tr><td>413, 415</td><td><code>too_large</code>, <code>unsupported_media_type</code></td><td>Body over {TesseraApp.MaxBodySize / 1024} KB, or not JSON.</td></tr>
+        <tr><td>429</td><td><code>rate_limited</code></td><td>Over {RequestGuard.PerSecond} calls per second ({RequestGuard.Burst} at once). Wait for the seconds given by <code>Retry-After</code>.</td></tr>
         </tbody></table>
         """;
 

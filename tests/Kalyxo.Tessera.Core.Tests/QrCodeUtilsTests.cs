@@ -100,4 +100,12 @@ public class QrCodeUtilsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => QrCodeUtils.GenerateQrCode(new string('a', 1000), 50, 50));
         Assert.Throws<ArgumentOutOfRangeException>(() => QrCodeUtils.GenerateQrCode("a", 0, 300));
     }
+
+    [Fact]
+    public void GetCurrencyDescription_nomme_chaque_devise_active_avec_le_bon_code()
+    {
+        Assert.All(Currencies.All, currency =>
+            Assert.EndsWith($"({currency.Code})", QrCodeUtils.GetCurrencyDescription(currency.NumericCode)));
+        Assert.DoesNotContain(Currencies.All, currency => QrCodeUtils.GetCurrencyDescription(currency.NumericCode).StartsWith("Unknown"));
+    }
 }
