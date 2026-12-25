@@ -20,7 +20,8 @@ The library becomes Tessera, the engine of the Tessera service by Kalyxo (former
   the argument. Any other country code returns `false`, and so does a number made only of zeros or
   carrying the prefix of another country. A few rare forms are checked on their format only: Spanish
   numbers starting with K, L or M, the old Irish form, French keys containing a letter, and the
-  British GD and HA numbers.
+  British GD and HA numbers. A French number whose key is two letters equal to a country code must
+  carry the FR prefix.
 - `ValidationUtils.IsValidCreditCard` refuses digits that are not ASCII digits.
 - The project references the ASP.NET Core shared framework for every consumer (it did so for .NET 8
   only): an application using Tessera needs the ASP.NET Core runtime.
@@ -30,17 +31,21 @@ The library becomes Tessera, the engine of the Tessera service by Kalyxo (former
 - `CountryUtils.GetCountriesByRegion` returns the exact region first ("Asie" no longer includes
   "Asie centrale"); part of a region name is still accepted when no region has that exact name.
 - `CountryUtils.GetCountryByName` looks for the exact name first, ignoring case, accents and the
-  difference between hyphens and spaces; a country name found inside a longer text must be a whole word.
+  difference between hyphens and spaces; a country name found inside a longer text must be a whole
+  word, and a text longer than 100 characters is not searched.
+- `PhoneUtils.GetPhonePatternsByRegion` follows `GetCountriesByRegion`: "Asie" no longer returns the
+  patterns of the "Asie centrale" countries.
 - `CountryUtils.GetCountryByPhoneCode("7")` returns Russia.
 - `SerializationUtils.FromJson` reads property names without regard to case, and refuses a JSON
-  object that gives the same property twice. `CreateJsonOptions` does the same.
+  object that gives the same property twice. `CreateJsonOptions`, `FromJsonStreamAsync`, `Convert`,
+  `IsValidJson`, `MinifyJson`, `FormatJson` and `GetJsonPropertyValue` follow the same rule.
 - `FileUtils.SanitizeFileName`, `StringUtils.SanitizeForFileName` and `StringUtils.SanitizeForPath`
   replace the same fixed list of characters on every operating system, control characters included
-  (a name made only of white space is no longer returned unchanged by `SanitizeFileName`). A name
-  made only of dots has its dots replaced. `SanitizeForPath` keeps `/`, `\` and the colon of a
+  (a name made only of tabs or line breaks is no longer returned unchanged by `SanitizeFileName`). A
+  name made only of dots and spaces is replaced entirely. `SanitizeForPath` keeps `/`, `\` and the colon of a
   Windows drive letter; it does not confine a path: `..` segments are kept.
-- `QrCodeUtils.GetCurrencyDescription`: numeric codes 924 (ZWG), 925 (SLE) and 926 (VED) are described
-  correctly.
+- `QrCodeUtils.GetCurrencyDescription`: numeric codes 924 (ZWG), 925 (SLE), 926 (VED), 928 (VES),
+  929 (MRU) and 937 (VEF) are described correctly.
 - `CryptographyUtils`: `VerifyPassword` and `VerifyHMAC` compare in constant time; `GenerateOTP` and
   the random string generators draw without modulo bias from the system random number generator.
 

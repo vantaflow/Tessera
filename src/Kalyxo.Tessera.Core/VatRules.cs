@@ -183,7 +183,8 @@ namespace Kalyxo.Tessera.Core.Utilities
         // The weighted sum modulo 97 is 0 for the original series and 42 for the series issued since 2010.
         private static bool IsBritish(string n)
         {
-            // Government departments (GD000 to GD499) and health authorities (HA500 to HA999): format only
+            // Government departments (GD001 to GD499) and health authorities (HA500 to HA999): format only.
+            // GD000 is refused like every number made only of zeros.
             if (n.Length == 5 && IsAsciiDigits(n.Substring(2)))
             {
                 var isLow = n[2] <= '4';

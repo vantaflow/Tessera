@@ -142,6 +142,10 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// <summary>
         /// Decrypts an AES-256 encrypted string
         /// </summary>
+        /// <remarks>
+        /// The message is not authenticated: a wrong key usually throws, but about one wrong key in 256
+        /// decrypts without error into wrong text. Do not rely on the exception to detect a wrong key.
+        /// </remarks>
         public static string DecryptAES(string cipherText, string key)
         {
             if (string.IsNullOrEmpty(cipherText))

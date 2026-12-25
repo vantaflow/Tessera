@@ -70,4 +70,11 @@ public class StringUtilsTests
         Assert.Equal(".gitignore", StringUtils.SanitizeForFileName(".gitignore"));
         Assert.Equal("a..b", StringUtils.SanitizeForFileName("a..b"));
     }
+
+    [Fact]
+    public void SanitizeForFileName_n_accepte_pas_le_point_comme_remplacement_d_un_nom_fait_de_points()
+    {
+        Assert.Equal("__", StringUtils.SanitizeForFileName("..", "."));
+        Assert.Equal("___", StringUtils.SanitizeForFileName(".. ", "."));
+    }
 }

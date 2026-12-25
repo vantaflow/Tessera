@@ -112,5 +112,10 @@ public class FileUtilsTests
         Assert.Equal("_", FileUtils.SanitizeFileName("."));
         Assert.Equal("__", FileUtils.SanitizeFileName(".."));
         Assert.Equal(".env", FileUtils.SanitizeFileName(".env"));
+        // Windows retire les points et les espaces de fin : « .. » suivi d'un espace désignerait le dossier parent.
+        Assert.Equal("___", FileUtils.SanitizeFileName(".. "));
+        Assert.Equal("___", FileUtils.SanitizeFileName(" .."));
+        Assert.Equal("___", FileUtils.SanitizeFileName(". ."));
+        Assert.Equal("a .b", FileUtils.SanitizeFileName("a .b"));
     }
 }

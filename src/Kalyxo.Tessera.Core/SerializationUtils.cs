@@ -23,6 +23,9 @@ namespace Kalyxo.Tessera.Core.Utilities
             Converters = { new JsonStringEnumConverter() }
         };
 
+        // Same rule as the serializer options: a property given twice is refused
+        private static readonly JsonDocumentOptions StrictDocumentOptions = new() { AllowDuplicateProperties = false };
+
         private static readonly JsonSerializerOptions CompactJsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -263,7 +266,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             
             try
             {
-                using var document = JsonDocument.Parse(json);
+                using var document = JsonDocument.Parse(json, StrictDocumentOptions);
                 return true;
             }
             catch (JsonException)
@@ -300,7 +303,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             
             try
             {
-                using var document = JsonDocument.Parse(json);
+                using var document = JsonDocument.Parse(json, StrictDocumentOptions);
                 return JsonSerializer.Serialize(document, CompactJsonOptions);
             }
             catch (JsonException)
@@ -318,7 +321,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             
             try
             {
-                using var document = JsonDocument.Parse(json);
+                using var document = JsonDocument.Parse(json, StrictDocumentOptions);
                 return JsonSerializer.Serialize(document, DefaultJsonOptions);
             }
             catch (JsonException)
@@ -336,7 +339,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             
             try
             {
-                using var document = JsonDocument.Parse(json);
+                using var document = JsonDocument.Parse(json, StrictDocumentOptions);
                 var pathParts = propertyPath.Split('.');
                 var element = document.RootElement;
                 

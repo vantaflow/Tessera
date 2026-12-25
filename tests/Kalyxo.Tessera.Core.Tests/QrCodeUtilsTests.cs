@@ -68,6 +68,10 @@ public class QrCodeUtilsTests
     [InlineData("926", "Venezuelan Bolívar Digital (VED)")]
     [InlineData("975", "Bulgarian Lev (BGN)")]
     [InlineData("977", "Bosnian Convertible Mark (BAM)")]
+    [InlineData("928", "Venezuelan Bolívar (VES)")]
+    [InlineData("929", "Mauritanian Ouguiya (MRU)")]
+    [InlineData("934", "Turkmenistani Manat (TMT)")]
+    [InlineData("937", "Venezuelan Bolívar Fuerte (VEF)")]
     public void GetCurrencyDescription_suit_les_codes_numeriques_ISO_4217(string code, string description)
     {
         Assert.Equal(description, QrCodeUtils.GetCurrencyDescription(code));

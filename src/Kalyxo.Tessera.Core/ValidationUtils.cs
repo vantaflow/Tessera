@@ -241,6 +241,9 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// Validates the VAT number of an EU member state or of the United Kingdom:
         /// format, and check digit for the countries listed in <see cref="VatRules"/>.
         /// Any other country code returns false.
+        /// A number without its two-letter prefix needs the countryCode argument.
+        /// A French number whose key is two letters equal to a country code (for instance "DE") must carry
+        /// the FR prefix: without it, it is read as a number of that country and refused for France.
         /// </summary>
         public static bool IsValidVatNumber(string vatNumber, string countryCode = null)
         {

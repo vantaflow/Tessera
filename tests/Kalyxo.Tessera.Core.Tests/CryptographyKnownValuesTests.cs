@@ -66,8 +66,10 @@ public class CryptographyKnownValuesTests
         Assert.Equal(TexteClair, CryptographyUtils.DecryptAES(second, CleDeTest));
     }
 
+    // Vrai pour ce texte chiffré et cette clé. Ce n'est pas une garantie générale : sans authentification
+    // du message, environ une mauvaise clé sur 256 est déchiffrée sans erreur, en texte faux.
     [Fact]
-    public void DecryptAES_avec_une_mauvaise_cle_leve_une_erreur()
+    public void DecryptAES_de_ce_texte_avec_cette_mauvaise_cle_leve_une_erreur()
     {
         Assert.Throws<System.Security.Cryptography.CryptographicException>(
             () => CryptographyUtils.DecryptAES(ChiffreProduitSousNet8, "autre-cle"));

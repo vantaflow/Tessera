@@ -67,4 +67,41 @@ public class CryptographyUtilsTests
         Assert.True(CryptographyUtils.VerifyHMAC("message", hmac, "secret"));
         Assert.False(CryptographyUtils.VerifyHMAC("message", hmac, "autre"));
     }
+
+    [Fact]
+    public void VerifyHMAC_rend_faux_pour_une_signature_tronquee_vide_ou_absente()
+    {
+        var hmac = CryptographyUtils.GenerateHMAC("message", "secret");
+
+        Assert.False(CryptographyUtils.VerifyHMAC("message", hmac.Substring(0, hmac.Length - 1), "secret"));
+        Assert.False(CryptographyUtils.VerifyHMAC("message", hmac + "A", "secret"));
+        Assert.False(CryptographyUtils.VerifyHMAC("message", "", "secret"));
+        Assert.False(CryptographyUtils.VerifyHMAC("message", null!, "secret"));
+    }
+
+    [Fact]
+    public void VerifyPassword_rend_faux_pour_un_hache_tronque_ou_illisible()
+    {
+        var hache = CryptographyUtils.HashPassword("TestPassword123");
+        var tronque = Convert.ToBase64String(Convert.FromBase64String(hache).Take(40).ToArray());
+
+        Assert.False(CryptographyUtils.VerifyPassword("TestPassword123", tronque));
+        Assert.False(CryptographyUtils.VerifyPassword("TestPassword123", "pas du base64 !"));
+        Assert.False(CryptographyUtils.VerifyPassword("TestPassword123", ""));
+    }
+
+    [Fact]
+    public void GenerateOTP_tire_tous_les_chiffres_sur_un_grand_nombre_de_codes()
+    {
+        var chiffres = new HashSet<char>();
+        for (var i = 0; i < 200; i++)
+        {
+            foreach (var chiffre in CryptographyUtils.GenerateOTP(8))
+            {
+                chiffres.Add(chiffre);
+            }
+        }
+
+        Assert.Equal("0123456789", new string(chiffres.OrderBy(c => c).ToArray()));
+    }
 }

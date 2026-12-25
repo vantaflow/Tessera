@@ -214,4 +214,23 @@ public class ValidationUtilsVatTests
         Assert.False(ValidationUtils.IsValidVatNumber("A28015865"));
         Assert.True(ValidationUtils.IsValidVatNumber("A28015865", "ES"));
     }
+
+    [Fact]
+    public void IsValidVatNumber_FR_cle_a_deux_lettres_egale_a_un_code_pays_exige_le_prefixe_FR()
+    {
+        // « DE » est une clé française possible, et aussi le préfixe allemand : sans le préfixe FR,
+        // le numéro est lu comme allemand et refusé pour la France.
+        Assert.True(ValidationUtils.IsValidVatNumber("FRDE123456789"));
+        Assert.True(ValidationUtils.IsValidVatNumber("FRDE123456789", "FR"));
+        Assert.False(ValidationUtils.IsValidVatNumber("DE123456789", "FR"));
+    }
+
+    [Fact]
+    public void IsValidVatNumber_GB_refuse_GD000_comme_tout_numero_a_zero()
+    {
+        Assert.False(ValidationUtils.IsValidVatNumber("GBGD000"));
+        Assert.True(ValidationUtils.IsValidVatNumber("GBGD499"));
+        Assert.True(ValidationUtils.IsValidVatNumber("GBHA500"));
+        Assert.True(ValidationUtils.IsValidVatNumber("GBHA999"));
+    }
 }

@@ -530,14 +530,16 @@ namespace Kalyxo.Tessera.Core.Utilities
 
         /// <summary>
         /// Replaces every forbidden or control character.
-        /// Without keepPathSeparators (a file name), a name made only of dots ("." or "..") has its dots replaced too.
+        /// Without keepPathSeparators (a file name), a name made only of dots and spaces ("." or "..") is replaced entirely.
         /// With keepPathSeparators (a path), '/' and '\\' are left in place, and so is the colon of a Windows drive
         /// letter ("C:\\"). A path is not confined: "../" segments are kept, the caller must check where it points.
         /// </summary>
         internal static string ReplaceForbiddenFileNameChars(string value, char replacement, bool keepPathSeparators)
         {
-            if (!keepPathSeparators && value.All(c => c == '.'))
-                return new string(replacement, value.Length);
+            // "." and ".." name the current and the parent folder, and Windows drops trailing dots and spaces:
+            // a name made only of dots and spaces is replaced entirely
+            if (!keepPathSeparators && value.Trim(' ', '.').Length == 0 && value.Contains('.'))
+                return new string(replacement == '.' || replacement == ' ' ? '_' : replacement, value.Length);
 
             var sanitized = new StringBuilder(value.Length);
 

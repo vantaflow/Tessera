@@ -146,4 +146,13 @@ public class SerializationUtilsTests
         Assert.Throws<JsonException>(() => SerializationUtils.FromJson<Article>(json));
         Assert.Throws<JsonException>(() => SerializationUtils.FromJson<Article>(json, SerializationUtils.CreateJsonOptions()));
     }
+
+    [Fact]
+    public void IsValidJson_refuse_une_propriete_donnee_deux_fois_comme_FromJson()
+    {
+        const string json = "{\"name\":\"a\",\"name\":\"b\"}";
+
+        Assert.False(SerializationUtils.IsValidJson(json));
+        Assert.Throws<JsonException>(() => SerializationUtils.FromJson<Article>(json));
+    }
 }

@@ -302,13 +302,18 @@ namespace Kalyxo.Tessera.Core.Utilities
             return _currencyToCountries.TryGetValue(normalizedCode, out var country) ? country : null;
         }
 
+        private const int MaxSearchedNameLength = 100;
+
         public static CountryInfo? GetCountryByName(string countryName)
         {
             if (string.IsNullOrWhiteSpace(countryName))
                 return null;
 
             var name = NormalizeName(countryName);
-            if (name.Length == 0)
+
+            // The longest country name has about 30 characters: a much longer text is not a name,
+            // and searching it would cost time for nothing
+            if (name.Length == 0 || name.Length > MaxSearchedNameLength)
                 return null;
 
             var compare = CultureInfo.InvariantCulture.CompareInfo;
@@ -328,24 +333,32 @@ namespace Kalyxo.Tessera.Core.Utilities
                     .FirstOrDefault();
         }
 
-        // Hyphens count as spaces, runs of spaces as one; invisible and control characters are dropped
+        // Hyphens of any kind and white space (tabs and line breaks included) count as one space,
+        // typographic apostrophes as a plain one; invisible and control characters are dropped.
+        // A text without any letter or digit gives an empty string.
         private static string NormalizeName(string value)
         {
             var builder = new System.Text.StringBuilder(value.Length);
+            var hasLetterOrDigit = false;
+
             foreach (var c in value)
             {
                 var category = char.GetUnicodeCategory(c);
-                if (category == UnicodeCategory.Format || category == UnicodeCategory.Control)
-                    continue;
+                var isSeparator = char.IsWhiteSpace(c) || category == UnicodeCategory.DashPunctuation;
 
-                var isSeparator = c == '-' || char.IsWhiteSpace(c);
-                if (!isSeparator)
-                    builder.Append(c);
-                else if (builder.Length > 0 && builder[builder.Length - 1] != ' ')
-                    builder.Append(' ');
+                if (isSeparator)
+                {
+                    if (builder.Length > 0 && builder[builder.Length - 1] != ' ')
+                        builder.Append(' ');
+                }
+                else if (category != UnicodeCategory.Format && category != UnicodeCategory.Control)
+                {
+                    builder.Append(c == '\u2019' || c == '\u02BC' ? '\'' : c);
+                    hasLetterOrDigit |= char.IsLetterOrDigit(c);
+                }
             }
 
-            return builder.ToString().TrimEnd();
+            return hasLetterOrDigit ? builder.ToString().TrimEnd() : string.Empty;
         }
 
         // True when "words" appears in "text" without a letter or digit right before or right after it
