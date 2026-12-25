@@ -2,6 +2,10 @@ using System.Globalization;
 
 namespace Kalyxo.Tessera.Core.Utilities
 {
+    /// <summary>
+    /// Country lookups and formatting helpers based on a built-in table. Country names, capitals and region
+    /// labels are written in French.
+    /// </summary>
     public static class CountryUtils
     {
         private static readonly Dictionary<string, CountryInfo> _countries = new()
@@ -266,6 +270,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             }
         }
 
+        /// <summary>
+        /// Returns the country with the given ISO 3166-1 alpha-2 code, ignoring case and surrounding spaces.
+        /// </summary>
+        /// <returns>The shared table entry (changing its properties affects later lookups), or null if the code is blank or unknown.</returns>
         public static CountryInfo? GetCountryByIso2(string iso2Code)
         {
             if (string.IsNullOrWhiteSpace(iso2Code))
@@ -275,6 +283,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             return _countries.TryGetValue(normalizedCode, out var country) ? country : null;
         }
 
+        /// <summary>
+        /// Returns the country with the given three-letter code, ignoring case and surrounding spaces.
+        /// </summary>
+        /// <returns>The country, or null if the code is blank or unknown.</returns>
         public static CountryInfo? GetCountryByIso3(string iso3Code)
         {
             if (string.IsNullOrWhiteSpace(iso3Code))
@@ -284,6 +296,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             return _iso3ToIso2.TryGetValue(normalizedCode, out var iso2) ? _countries[iso2] : null;
         }
 
+        /// <summary>
+        /// Returns one country for a dialing code. When several countries share the code, only the first one of the
+        /// table is returned (for example US for "1" and RU for "7").
+        /// </summary>
+        /// <param name="phoneCode">Dialing code digits without "+" or "00".</param>
+        /// <returns>The country, or null if the code is blank or unknown.</returns>
         public static CountryInfo? GetCountryByPhoneCode(string phoneCode)
         {
             if (string.IsNullOrWhiteSpace(phoneCode))
@@ -293,6 +311,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             return _phoneToIso2.TryGetValue(normalizedCode, out var iso2) ? _countries[iso2] : null;
         }
 
+        /// <summary>
+        /// Returns one country using the currency. When several countries share it, only the first one of the table
+        /// is returned (for example BF for XOF, CM for XAF and FR for EUR).
+        /// </summary>
+        /// <param name="currencyCode">Currency code; case is ignored.</param>
+        /// <returns>The country, or null if the code is blank or unknown.</returns>
         public static CountryInfo? GetCountryByCurrency(string currencyCode)
         {
             if (string.IsNullOrWhiteSpace(currencyCode))
@@ -304,6 +328,14 @@ namespace Kalyxo.Tessera.Core.Utilities
 
         private const int MaxSearchedNameLength = 100;
 
+        /// <summary>
+        /// Finds a country by its French name, ignoring case, accents and hyphens. An exact match is tried first,
+        /// then the first name starting with the text, the first name containing it, and last the longest country
+        /// name found as whole words inside the text. A partial text can therefore return another country than the
+        /// one intended.
+        /// </summary>
+        /// <param name="countryName">French country name, part of it, or a text containing it.</param>
+        /// <returns>The country, or null if nothing matches, if the text has no letter or digit, or if it is longer than 100 characters once normalized.</returns>
         public static CountryInfo? GetCountryByName(string countryName)
         {
             if (string.IsNullOrWhiteSpace(countryName))
@@ -385,6 +417,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             return false;
         }
 
+        /// <summary>
+        /// Converts a three-letter country code to the two-letter code.
+        /// </summary>
+        /// <returns>The alpha-2 code, or null if the input is blank or unknown.</returns>
         public static string? GetIso2FromIso3(string iso3Code)
         {
             if (string.IsNullOrWhiteSpace(iso3Code))
@@ -394,6 +430,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             return _iso3ToIso2.TryGetValue(normalizedCode, out var iso2) ? iso2 : null;
         }
 
+        /// <summary>
+        /// Converts a two-letter country code to the three-letter code.
+        /// </summary>
+        /// <returns>The alpha-3 code, or null if the input is blank or unknown.</returns>
         public static string? GetIso3FromIso2(string iso2Code)
         {
             if (string.IsNullOrWhiteSpace(iso2Code))
@@ -403,83 +443,140 @@ namespace Kalyxo.Tessera.Core.Utilities
             return _iso2ToIso3.TryGetValue(normalizedCode, out var iso3) ? iso3 : null;
         }
 
+        /// <summary>
+        /// Returns the dialing code (without "+") of a country given by its two-letter code.
+        /// </summary>
+        /// <returns>The dialing code, or null if the country is unknown.</returns>
         public static string? GetPhoneCodeFromIso2(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.PhoneCode;
         }
 
+        /// <summary>
+        /// Returns the dialing code (without "+") of a country given by its three-letter code.
+        /// </summary>
+        /// <returns>The dialing code, or null if the country is unknown.</returns>
         public static string? GetPhoneCodeFromIso3(string iso3Code)
         {
             var country = GetCountryByIso3(iso3Code);
             return country?.PhoneCode;
         }
 
+        /// <summary>
+        /// Returns the currency code of a country given by its two-letter code. The table holds one currency per
+        /// country.
+        /// </summary>
+        /// <returns>The currency code, or null if the country is unknown.</returns>
         public static string? GetCurrencyFromIso2(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.CurrencyCode;
         }
 
+        /// <summary>
+        /// Returns the currency code of a country given by its three-letter code. The table holds one currency per
+        /// country.
+        /// </summary>
+        /// <returns>The currency code, or null if the country is unknown.</returns>
         public static string? GetCurrencyFromIso3(string iso3Code)
         {
             var country = GetCountryByIso3(iso3Code);
             return country?.CurrencyCode;
         }
 
+        /// <summary>
+        /// Returns the capital, as a French name, of a country given by its two-letter code.
+        /// </summary>
+        /// <returns>The capital, or null if the country is unknown.</returns>
         public static string? GetCapitalFromIso2(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.Capital;
         }
 
+        /// <summary>
+        /// Returns the capital, as a French name, of a country given by its three-letter code.
+        /// </summary>
+        /// <returns>The capital, or null if the country is unknown.</returns>
         public static string? GetCapitalFromIso3(string iso3Code)
         {
             var country = GetCountryByIso3(iso3Code);
             return country?.Capital;
         }
 
+        /// <summary>
+        /// Returns the language code of a country given by its two-letter code. The table holds a single language
+        /// per country.
+        /// </summary>
+        /// <returns>The language code, or null if the country is unknown.</returns>
         public static string? GetLanguageFromIso2(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.LanguageCode;
         }
 
+        /// <summary>
+        /// Returns the language code of a country given by its three-letter code. The table holds a single language
+        /// per country.
+        /// </summary>
+        /// <returns>The language code, or null if the country is unknown.</returns>
         public static string? GetLanguageFromIso3(string iso3Code)
         {
             var country = GetCountryByIso3(iso3Code);
             return country?.LanguageCode;
         }
 
+        /// <summary>
+        /// Tells whether the two-letter code is in the country table, ignoring case and surrounding spaces.
+        /// </summary>
         public static bool IsValidIso2Code(string iso2Code)
         {
             return !string.IsNullOrWhiteSpace(iso2Code) && 
                    _countries.ContainsKey(iso2Code.ToUpperInvariant().Trim());
         }
 
+        /// <summary>
+        /// Tells whether the three-letter code is in the country table, ignoring case and surrounding spaces.
+        /// </summary>
         public static bool IsValidIso3Code(string iso3Code)
         {
             return !string.IsNullOrWhiteSpace(iso3Code) && 
                    _iso3ToIso2.ContainsKey(iso3Code.ToUpperInvariant().Trim());
         }
 
+        /// <summary>
+        /// Tells whether the dialing code (digits without "+") belongs to a country of the table.
+        /// </summary>
         public static bool IsValidPhoneCode(string phoneCode)
         {
             return !string.IsNullOrWhiteSpace(phoneCode) && 
                    _phoneToIso2.ContainsKey(phoneCode.Trim());
         }
 
+        /// <summary>
+        /// Tells whether the currency code is used by a country of the table, ignoring case and surrounding spaces.
+        /// </summary>
         public static bool IsValidCurrencyCode(string currencyCode)
         {
             return !string.IsNullOrWhiteSpace(currencyCode) && 
                    _currencyToCountries.ContainsKey(currencyCode.ToUpperInvariant().Trim());
         }
 
+        /// <summary>
+        /// Returns all countries of the table, sorted by French name.
+        /// </summary>
         public static IEnumerable<CountryInfo> GetAllCountries()
         {
             return _countries.Values.OrderBy(c => c.Name);
         }
 
+        /// <summary>
+        /// Returns the countries of a region as labelled by <see cref="GetRegion"/>, sorted by name; case is
+        /// ignored, accents are not. Without an exact label, every region containing the text is included: "Afrique"
+        /// does not include UEMOA, CEMAC, Maghreb or Océan Indien, and an empty string matches all countries.
+        /// </summary>
+        /// <param name="region">French region label or part of it; must not be null.</param>
         public static IEnumerable<CountryInfo> GetCountriesByRegion(string region)
         {
             var normalizedRegion = region.ToLowerInvariant().Trim();
@@ -495,6 +592,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             return found.Select(r => r.Country).OrderBy(c => c.Name);
         }
 
+        /// <summary>
+        /// Returns the countries using a currency, sorted by French name.
+        /// </summary>
+        /// <param name="currencyCode">Currency code, case ignored; must not be null.</param>
         public static IEnumerable<CountryInfo> GetCountriesByCurrency(string currencyCode)
         {
             var normalizedCurrency = currencyCode.ToUpperInvariant().Trim();
@@ -503,6 +604,10 @@ namespace Kalyxo.Tessera.Core.Utilities
                 .OrderBy(c => c.Name);
         }
 
+        /// <summary>
+        /// Returns the countries whose single table language matches the code, sorted by French name.
+        /// </summary>
+        /// <param name="languageCode">Language code such as "fr", case ignored; must not be null.</param>
         public static IEnumerable<CountryInfo> GetCountriesByLanguage(string languageCode)
         {
             var normalizedLanguage = languageCode.ToLowerInvariant().Trim();
@@ -511,6 +616,11 @@ namespace Kalyxo.Tessera.Core.Utilities
                 .OrderBy(c => c.Name);
         }
 
+        /// <summary>
+        /// Returns the countries whose French name, two-letter code, three-letter code or capital contains the text,
+        /// sorted by name. Case is ignored, accents are not.
+        /// </summary>
+        /// <returns>The matches, or an empty sequence if the term is blank.</returns>
         public static IEnumerable<CountryInfo> SearchCountries(string searchTerm)
         {
             if (string.IsNullOrWhiteSpace(searchTerm))
@@ -525,6 +635,11 @@ namespace Kalyxo.Tessera.Core.Utilities
                 .OrderBy(c => c.Name);
         }
 
+        /// <summary>
+        /// Returns the French label of the single region assigned to a country, such as "UEMOA", "CEMAC", "Maghreb",
+        /// "Europe" or "Afrique de l'Ouest".
+        /// </summary>
+        /// <returns>The region label, or "Unknown" if the country code is blank or unknown.</returns>
         public static string GetRegion(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
@@ -599,18 +714,27 @@ namespace Kalyxo.Tessera.Core.Utilities
             };
         }
 
+        /// <summary>
+        /// Tells whether the country is in the region labelled "UEMOA".
+        /// </summary>
         public static bool IsInUEMOA(string iso2Code)
         {
             var region = GetRegion(iso2Code);
             return region.Equals("UEMOA", StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// Tells whether the country is in the region labelled "CEMAC".
+        /// </summary>
         public static bool IsInCEMAC(string iso2Code)
         {
             var region = GetRegion(iso2Code);
             return region.Equals("CEMAC", StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// Tells whether the country is in the "UEMOA" or "Afrique de l'Ouest" region.
+        /// </summary>
         public static bool IsInWestAfrica(string iso2Code)
         {
             var region = GetRegion(iso2Code);
@@ -618,6 +742,9 @@ namespace Kalyxo.Tessera.Core.Utilities
                    region.Equals("Afrique de l'Ouest", StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// Tells whether the country is in the "CEMAC" or "Afrique Centrale" region.
+        /// </summary>
         public static bool IsInCentralAfrica(string iso2Code)
         {
             var region = GetRegion(iso2Code);
@@ -631,59 +758,95 @@ namespace Kalyxo.Tessera.Core.Utilities
             "Afrique Centrale", "Afrique de l'Ouest", "Océan Indien"
         };
 
+        /// <summary>
+        /// Tells whether the country's region is one of the African regions used by <see cref="GetRegion"/>.
+        /// </summary>
         public static bool IsInAfrica(string iso2Code)
         {
             return AfricanRegions.Contains(GetRegion(iso2Code));
         }
 
+        /// <summary>
+        /// Tells whether the language recorded for the country is French. Only one language is recorded per country,
+        /// so countries such as MA or CH return false.
+        /// </summary>
         public static bool IsFrancophone(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.LanguageCode.Equals("fr", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Tells whether the language recorded for the country is English. Only one language is recorded per
+        /// country.
+        /// </summary>
         public static bool IsAnglophone(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.LanguageCode.Equals("en", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Tells whether the language recorded for the country is Portuguese. Only one language is recorded per
+        /// country.
+        /// </summary>
         public static bool IsLusophone(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.LanguageCode.Equals("pt", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Tells whether the language recorded for the country is Arabic. Only one language is recorded per country,
+        /// so TD returns false.
+        /// </summary>
         public static bool IsArabophone(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.LanguageCode.Equals("ar", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Tells whether the currency recorded for the country is XOF.
+        /// </summary>
         public static bool UsesXOF(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.CurrencyCode.Equals("XOF", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Tells whether the currency recorded for the country is XAF.
+        /// </summary>
         public static bool UsesXAF(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.CurrencyCode.Equals("XAF", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Tells whether the currency recorded for the country is EUR.
+        /// </summary>
         public static bool UsesEuro(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.CurrencyCode.Equals("EUR", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Tells whether the currency recorded for the country is USD.
+        /// </summary>
         public static bool UsesUSD(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
             return country?.CurrencyCode.Equals("USD", StringComparison.OrdinalIgnoreCase) ?? false;
         }
 
+        /// <summary>
+        /// Returns a culture chosen from the country's language only, not from the country itself: for example fr-FR
+        /// for every French-speaking country, en-US for English and ar-MA for Arabic.
+        /// </summary>
+        /// <returns>The culture, or the invariant culture if the country is unknown or its language is not mapped.</returns>
         public static CultureInfo GetCultureInfo(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
@@ -714,6 +877,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             };
         }
 
+        /// <summary>
+        /// Returns the currency symbol of the culture given by <see cref="GetCultureInfo"/>, which is not
+        /// necessarily the country's currency (a French-speaking XOF country gets the euro sign).
+        /// </summary>
+        /// <returns>The symbol (the generic currency sign for unmapped languages), or an empty string if the country is unknown.</returns>
         public static string GetCurrencySymbol(string iso2Code)
         {
             var country = GetCountryByIso2(iso2Code);
@@ -724,24 +892,45 @@ namespace Kalyxo.Tessera.Core.Utilities
             return culture.NumberFormat.CurrencySymbol;
         }
 
+        /// <summary>
+        /// Formats an amount with the currency format of the culture given by <see cref="GetCultureInfo"/>. The
+        /// symbol and decimals are those of that culture, not of the country's currency (a French-speaking XOF
+        /// country gets euros).
+        /// </summary>
+        /// <param name="amount">Amount to format; no conversion is applied.</param>
+        /// <param name="iso2Code">Two-letter country code used to choose the culture.</param>
         public static string FormatCurrency(decimal amount, string iso2Code)
         {
             var culture = GetCultureInfo(iso2Code);
             return amount.ToString("C", culture);
         }
 
+        /// <summary>
+        /// Formats a number with the "N" format of the culture given by <see cref="GetCultureInfo"/> (invariant
+        /// culture for unknown countries).
+        /// </summary>
         public static string FormatNumber(decimal number, string iso2Code)
         {
             var culture = GetCultureInfo(iso2Code);
             return number.ToString("N", culture);
         }
 
+        /// <summary>
+        /// Formats a date with the short date pattern of the culture given by <see cref="GetCultureInfo"/>
+        /// (invariant culture for unknown countries).
+        /// </summary>
         public static string FormatDate(DateTime date, string iso2Code)
         {
             var culture = GetCultureInfo(iso2Code);
             return date.ToString("d", culture);
         }
 
+        /// <summary>
+        /// Returns a fixed UTC offset label for a country, without daylight saving time. Many countries of the table
+        /// are not covered; US, CA, MX and BR return a text describing several zones.
+        /// </summary>
+        /// <param name="iso2Code">Two-letter country code, case ignored; must not be null and is not trimmed.</param>
+        /// <returns>A label such as "UTC+1", or "Unknown" for countries not covered.</returns>
         public static string GetTimeZone(string iso2Code)
         {
             return iso2Code.ToUpperInvariant() switch
@@ -815,6 +1004,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             };
         }
 
+        /// <summary>
+        /// Compares the labels returned by <see cref="GetTimeZone"/>. Two countries that are not covered both give
+        /// "Unknown" and are reported as the same time zone.
+        /// </summary>
         public static bool IsSameTimeZone(string iso2Code1, string iso2Code2)
         {
             var timezone1 = GetTimeZone(iso2Code1);
@@ -822,6 +1015,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             return timezone1.Equals(timezone2, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// Returns the UTC offset matching the label of <see cref="GetTimeZone"/>, without daylight saving time.
+        /// </summary>
+        /// <returns>The offset, or zero when the country is not covered or has several zones (US, CA, MX, BR), which cannot be told apart from a real UTC+0.</returns>
         public static TimeSpan GetTimeOffset(string iso2Code)
         {
             var timezone = GetTimeZone(iso2Code);
@@ -844,12 +1041,20 @@ namespace Kalyxo.Tessera.Core.Utilities
             };
         }
 
+        /// <summary>
+        /// Adds the offset of <see cref="GetTimeOffset"/> to a UTC date. The date is unchanged when the offset is
+        /// unknown, and its Kind is not modified.
+        /// </summary>
         public static DateTime ConvertToCountryTime(DateTime utcDateTime, string iso2Code)
         {
             var offset = GetTimeOffset(iso2Code);
             return utcDateTime.Add(offset);
         }
 
+        /// <summary>
+        /// Subtracts the offset of <see cref="GetTimeOffset"/> from a local date. The date is unchanged when the
+        /// offset is unknown, and its Kind is not modified.
+        /// </summary>
         public static DateTime ConvertFromCountryTime(DateTime localDateTime, string iso2Code)
         {
             var offset = GetTimeOffset(iso2Code);
@@ -857,16 +1062,43 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
     }
 
+    /// <summary>
+    /// Data of one country in the <see cref="CountryUtils"/> table.
+    /// </summary>
     public class CountryInfo
     {
+        /// <summary>
+        /// ISO 3166-1 alpha-2 code.
+        /// </summary>
         public string Iso2 { get; set; } = string.Empty;
+        /// <summary>
+        /// Three-letter country code.
+        /// </summary>
         public string Iso3 { get; set; } = string.Empty;
+        /// <summary>
+        /// Country name, in French in the built-in table.
+        /// </summary>
         public string Name { get; set; } = string.Empty;
+        /// <summary>
+        /// International dialing code, without "+".
+        /// </summary>
         public string PhoneCode { get; set; } = string.Empty;
+        /// <summary>
+        /// Currency code.
+        /// </summary>
         public string CurrencyCode { get; set; } = string.Empty;
+        /// <summary>
+        /// Capital city, in French or local spelling in the built-in table.
+        /// </summary>
         public string Capital { get; set; } = string.Empty;
+        /// <summary>
+        /// Two-letter language code; one language per country.
+        /// </summary>
         public string LanguageCode { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Creates a country entry; the values are stored as given, without validation.
+        /// </summary>
         public CountryInfo(string iso2, string iso3, string name, string phoneCode, string currencyCode, string capital, string languageCode)
         {
             Iso2 = iso2;
@@ -878,24 +1110,67 @@ namespace Kalyxo.Tessera.Core.Utilities
             LanguageCode = languageCode;
         }
 
+        /// <summary>
+        /// Returns the name followed by the two-letter code in parentheses.
+        /// </summary>
         public override string ToString()
         {
             return $"{Name} ({Iso2})";
         }
     }
 
+    /// <summary>
+    /// Fixed lists of two-letter country codes by region and language. They are maintained separately from
+    /// <see cref="CountryUtils"/> and are not exhaustive.
+    /// </summary>
     public static class RegionInfo
     {
+        /// <summary>
+        /// Country codes of the UEMOA list.
+        /// </summary>
         public static readonly string[] UEMOA_Countries = { "BF", "BJ", "CI", "GW", "ML", "NE", "SN", "TG" };
+        /// <summary>
+        /// Country codes of the CEMAC list.
+        /// </summary>
         public static readonly string[] CEMAC_Countries = { "CM", "CF", "TD", "CG", "GA", "GQ" };
+        /// <summary>
+        /// Country codes of the Maghreb list.
+        /// </summary>
         public static readonly string[] Maghreb_Countries = { "MA", "DZ", "TN", "LY" };
+        /// <summary>
+        /// Country codes of the West Africa list, UEMOA members included.
+        /// </summary>
         public static readonly string[] WestAfrica_Countries = { "BF", "BJ", "CI", "GN", "ML", "NE", "SN", "TG", "NG", "GH", "LR", "SL", "GM", "GW", "CV", "ST", "MR" };
+        /// <summary>
+        /// Country codes of the Central Africa list, CEMAC members included.
+        /// </summary>
         public static readonly string[] CentralAfrica_Countries = { "CM", "CF", "TD", "CG", "GA", "GQ", "CD", "AO" };
+        /// <summary>
+        /// Country codes of the East Africa list.
+        /// </summary>
         public static readonly string[] EastAfrica_Countries = { "KE", "UG", "TZ", "RW", "BI", "ET", "SO", "DJ", "ER", "SS" };
+        /// <summary>
+        /// Country codes of the Southern Africa list.
+        /// </summary>
         public static readonly string[] SouthernAfrica_Countries = { "ZA", "ZW", "ZM", "MW", "BW", "NA", "SZ", "LS", "MZ" };
+        /// <summary>
+        /// Selected French-speaking countries. The list differs from <see cref="CountryUtils.IsFrancophone"/> (it
+        /// includes MA and CH, for example).
+        /// </summary>
         public static readonly string[] Francophone_Countries = { "BF", "BJ", "CI", "GN", "ML", "NE", "SN", "TG", "CM", "CF", "TD", "CG", "GA", "GQ", "CD", "MA", "DZ", "TN", "FR", "BE", "CH", "LU" };
+        /// <summary>
+        /// Selected English-speaking countries. The list differs from <see cref="CountryUtils.IsAnglophone"/> (it
+        /// includes ET and TZ, for example).
+        /// </summary>
         public static readonly string[] Anglophone_Countries = { "NG", "GH", "LR", "SL", "GM", "KE", "UG", "TZ", "RW", "ET", "ZA", "ZW", "ZM", "MW", "BW", "NA", "SZ", "LS", "GB", "IE", "US", "CA" };
+        /// <summary>
+        /// Selected Portuguese-speaking countries.
+        /// </summary>
         public static readonly string[] Lusophone_Countries = { "GW", "CV", "ST", "PT", "AO", "MZ", "BR" };
+        /// <summary>
+        /// Selected Arabic-speaking countries. The list differs from <see cref="CountryUtils.IsArabophone"/> (it
+        /// includes TD and DJ, for example).
+        /// </summary>
         public static readonly string[] Arabophone_Countries = { "MA", "DZ", "TN", "LY", "EG", "SA", "AE", "TD", "DJ", "KM", "SO" };
     }
 }

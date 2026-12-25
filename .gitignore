@@ -164,3 +164,6 @@ coverage/
 
 # Benchmark results
 BenchmarkDotNet.Artifacts/
+
+# Site de référence généré
+/site/

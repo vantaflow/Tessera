@@ -3,6 +3,10 @@ using System.Text.RegularExpressions;
 
 namespace Kalyxo.Tessera.Core.Utilities
 {
+    /// <summary>
+    /// Phone number validation, formatting and masking based on built-in per-country patterns. Country names are
+    /// in French, and some countries have no pattern.
+    /// </summary>
     public static class PhoneUtils
     {
         private static readonly Dictionary<string, PhonePattern> _phonePatterns = new()
@@ -247,6 +251,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             }
         }
 
+        /// <summary>
+        /// Checks a number against the built-in pattern of a country: optional "+" and dialing code, optional "0",
+        /// then the national digits. Characters other than digits and "+" are ignored. The "00" international prefix
+        /// is not accepted.
+        /// </summary>
+        /// <returns>False also when an argument is blank or the country has no pattern.</returns>
         public static bool IsValidPhoneNumber(string phoneNumber, string iso2Code)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber) || string.IsNullOrWhiteSpace(iso2Code))
@@ -260,6 +270,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             return Regex.IsMatch(cleanNumber, pattern.RegexPattern);
         }
 
+        /// <summary>
+        /// Checks a number against the pattern of the country detected from its "+" or "00" prefix. A number written
+        /// with "00" is detected but then rejected by the country pattern. Without a detected country, only checks
+        /// for 7 to 15 digits.
+        /// </summary>
         public static bool IsValidPhoneNumber(string phoneNumber)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber))
@@ -278,6 +293,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             return cleanNumber.Length >= 7 && cleanNumber.Length <= 15 && cleanNumber.All(char.IsDigit);
         }
 
+        /// <summary>
+        /// Detects the country from the dialing code of a number starting with "+" or "00". A shared code gives a
+        /// single country ("+1" gives US, "+7" gives KZ).
+        /// </summary>
+        /// <returns>The two-letter country code, or null if there is no such prefix or no pattern matches the code.</returns>
         public static string? DetectCountryFromPhoneNumber(string phoneNumber)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber))
@@ -298,6 +318,15 @@ namespace Kalyxo.Tessera.Core.Utilities
             return null;
         }
 
+        /// <summary>
+        /// Formats a number that matches the country's pattern using that country's digit layout. A leading "0" is
+        /// kept as a digit, and digits that do not fit in the layout are dropped, so the result can lose digits.
+        /// Some layouts are shorter than the country's numbers, and those of SA and AE contain a literal "5".
+        /// </summary>
+        /// <param name="phoneNumber">Number to format.</param>
+        /// <param name="iso2Code">Two-letter country code.</param>
+        /// <param name="includeCountryCode">Whether to prefix the result with "+" and the dialing code.</param>
+        /// <returns>The formatted number, or the input unchanged if the country has no pattern or the number does not match it.</returns>
         public static string FormatPhoneNumber(string phoneNumber, string iso2Code, bool includeCountryCode = true)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber) || string.IsNullOrWhiteSpace(iso2Code))
@@ -327,16 +356,27 @@ namespace Kalyxo.Tessera.Core.Utilities
             return formattedNumber;
         }
 
+        /// <summary>
+        /// Calls <see cref="FormatPhoneNumber"/> with the dialing code; the same limits apply.
+        /// </summary>
         public static string FormatPhoneNumberInternational(string phoneNumber, string iso2Code)
         {
             return FormatPhoneNumber(phoneNumber, iso2Code, true);
         }
 
+        /// <summary>
+        /// Calls <see cref="FormatPhoneNumber"/> without the dialing code; the same limits apply.
+        /// </summary>
         public static string FormatPhoneNumberLocal(string phoneNumber, string iso2Code)
         {
             return FormatPhoneNumber(phoneNumber, iso2Code, false);
         }
 
+        /// <summary>
+        /// Builds "+", the dialing code and the rest of the number, without validating it. A leading national "0" is
+        /// kept.
+        /// </summary>
+        /// <returns>The rebuilt number; only the cleaned number if the country is blank or has no pattern, and an empty string for a blank number.</returns>
         public static string NormalizePhoneNumber(string phoneNumber, string iso2Code)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber) || string.IsNullOrWhiteSpace(iso2Code))
@@ -352,6 +392,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             return $"+{pattern.PhoneCode}{localNumber}";
         }
 
+        /// <summary>
+        /// Removes every character other than digits and "+".
+        /// </summary>
+        /// <returns>The remaining characters, or an empty string for a blank input.</returns>
         public static string CleanPhoneNumber(string phoneNumber)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber))
@@ -360,6 +404,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             return _cleanPhoneRegex.Replace(phoneNumber.Trim(), "");
         }
 
+        /// <summary>
+        /// Removes the dialing code at the start of a number, written as "+code", "00code" or the bare code. A
+        /// national number that happens to begin with the same digits as the code is therefore shortened too.
+        /// </summary>
+        /// <param name="phoneNumber">Number, cleaned before processing.</param>
+        /// <param name="phoneCode">Dialing code without "+".</param>
         public static string ExtractLocalNumber(string phoneNumber, string phoneCode)
         {
             var cleanNumber = CleanPhoneNumber(phoneNumber);
@@ -383,6 +433,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             return cleanNumber;
         }
 
+        /// <summary>
+        /// Replaces each "X" of the layout with the next character of the number and copies the other characters.
+        /// Extra characters of the number are dropped; separators remain when the number is shorter than the layout.
+        /// </summary>
+        /// <returns>The formatted text, or the number unchanged if the number or the layout is blank.</returns>
         public static string FormatLocalNumber(string localNumber, string format)
         {
             if (string.IsNullOrWhiteSpace(localNumber) || string.IsNullOrWhiteSpace(format))
@@ -411,41 +466,70 @@ namespace Kalyxo.Tessera.Core.Utilities
             return result.ToString();
         }
 
+        /// <summary>
+        /// Returns the dialing code of a country, without "+". The argument must not be null.
+        /// </summary>
+        /// <returns>The code, or an empty string if the country has no pattern.</returns>
         public static string GetPhoneCode(string iso2Code)
         {
             var normalizedIso2 = iso2Code.ToUpperInvariant().Trim();
             return _phonePatterns.TryGetValue(normalizedIso2, out var pattern) ? pattern.PhoneCode : string.Empty;
         }
 
+        /// <summary>
+        /// Returns the French name of a country that has a phone pattern. The argument must not be null.
+        /// </summary>
+        /// <returns>The name, or an empty string if the country has no pattern.</returns>
         public static string GetCountryName(string iso2Code)
         {
             var normalizedIso2 = iso2Code.ToUpperInvariant().Trim();
             return _phonePatterns.TryGetValue(normalizedIso2, out var pattern) ? pattern.CountryName : string.Empty;
         }
 
+        /// <summary>
+        /// Returns the national number length recorded for a country; some patterns also accept other lengths. The
+        /// argument must not be null.
+        /// </summary>
+        /// <returns>The length, or 0 if the country has no pattern.</returns>
         public static int GetPhoneNumberLength(string iso2Code)
         {
             var normalizedIso2 = iso2Code.ToUpperInvariant().Trim();
             return _phonePatterns.TryGetValue(normalizedIso2, out var pattern) ? pattern.LocalNumberLength : 0;
         }
 
+        /// <summary>
+        /// Returns the digit layout of a country, where "X" stands for a digit. The argument must not be null.
+        /// </summary>
+        /// <returns>The layout, or an empty string if the country has no pattern.</returns>
         public static string GetPhoneNumberFormat(string iso2Code)
         {
             var normalizedIso2 = iso2Code.ToUpperInvariant().Trim();
             return _phonePatterns.TryGetValue(normalizedIso2, out var pattern) ? pattern.Format : string.Empty;
         }
 
+        /// <summary>
+        /// Returns the phone pattern of a country. The argument must not be null.
+        /// </summary>
+        /// <returns>The shared pattern instance (changing it affects later calls), or null if the country has no pattern.</returns>
         public static PhonePattern? GetPhonePattern(string iso2Code)
         {
             var normalizedIso2 = iso2Code.ToUpperInvariant().Trim();
             return _phonePatterns.TryGetValue(normalizedIso2, out var pattern) ? pattern : null;
         }
 
+        /// <summary>
+        /// Returns all phone patterns, sorted by French country name.
+        /// </summary>
         public static IEnumerable<PhonePattern> GetAllPhonePatterns()
         {
             return _phonePatterns.Values.OrderBy(p => p.CountryName);
         }
 
+        /// <summary>
+        /// Returns the patterns of the countries given by <see cref="CountryUtils.GetCountriesByRegion"/>, sorted by
+        /// country name; countries without a pattern are omitted.
+        /// </summary>
+        /// <param name="region">French region label or part of it; must not be null.</param>
         public static IEnumerable<PhonePattern> GetPhonePatternsByRegion(string region)
         {
             var countries = CountryUtils.GetCountriesByRegion(region);
@@ -456,6 +540,11 @@ namespace Kalyxo.Tessera.Core.Utilities
                 .Cast<PhonePattern>();
         }
 
+        /// <summary>
+        /// Checks only the first digit of the number, after removing the dialing code, against the mobile prefixes
+        /// of the country. The number is not validated and a leading "0" is not removed.
+        /// </summary>
+        /// <returns>False also when an argument is blank, the country has no pattern or no mobile prefixes are defined for it.</returns>
         public static bool IsMobileNumber(string phoneNumber, string iso2Code)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber) || string.IsNullOrWhiteSpace(iso2Code))
@@ -472,6 +561,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             return IsMobilePrefix(localNumber, normalizedIso2);
         }
 
+        /// <summary>
+        /// Checks only the first digit of the number, after removing the dialing code; the number is not validated.
+        /// UEMOA, CEMAC and Maghreb countries have landline prefixes; for the others, any number not recognised as
+        /// mobile is reported as landline, including a French number written "06...".
+        /// </summary>
+        /// <returns>False also when an argument is blank or the country has no pattern.</returns>
         public static bool IsLandlineNumber(string phoneNumber, string iso2Code)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber) || string.IsNullOrWhiteSpace(iso2Code))
@@ -634,6 +729,13 @@ namespace Kalyxo.Tessera.Core.Utilities
             };
         }
 
+        /// <summary>
+        /// Masks all characters of the cleaned number except the last ones; a "+" counts as a character.
+        /// </summary>
+        /// <param name="phoneNumber">Number to mask.</param>
+        /// <param name="visibleDigits">Number of characters left visible at the end; must not be negative.</param>
+        /// <param name="maskChar">Masking character.</param>
+        /// <returns>The masked text, fully masked when not longer than visibleDigits; a blank input is returned unchanged.</returns>
         public static string MaskPhoneNumber(string phoneNumber, int visibleDigits = 4, char maskChar = '*')
         {
             if (string.IsNullOrWhiteSpace(phoneNumber))
@@ -648,6 +750,15 @@ namespace Kalyxo.Tessera.Core.Utilities
             return masked + visible;
         }
 
+        /// <summary>
+        /// Masks the middle of the cleaned number, keeping characters at the start and at the end; a "+" counts as a
+        /// character.
+        /// </summary>
+        /// <param name="phoneNumber">Number to mask.</param>
+        /// <param name="visibleStart">Characters left visible at the start; must not be negative.</param>
+        /// <param name="visibleEnd">Characters left visible at the end; must not be negative.</param>
+        /// <param name="maskChar">Masking character.</param>
+        /// <returns>The masked text, fully masked when not longer than both visible parts; a blank input is returned unchanged.</returns>
         public static string MaskPhoneNumberMiddle(string phoneNumber, int visibleStart = 2, int visibleEnd = 2, char maskChar = '*')
         {
             if (string.IsNullOrWhiteSpace(phoneNumber))
@@ -664,6 +775,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             return start + middle + end;
         }
 
+        /// <summary>
+        /// Gathers the cleaned, validated and formatted forms of a number, detecting the country from its "+" or
+        /// "00" prefix. The limits of the formatting, validation and line type methods apply.
+        /// </summary>
+        /// <returns>An empty object for a blank input; without a detected country, IsValid is false and the formatted values are the cleaned number.</returns>
         public static PhoneNumberInfo ParsePhoneNumber(string phoneNumber)
         {
             if (string.IsNullOrWhiteSpace(phoneNumber))
@@ -708,6 +824,15 @@ namespace Kalyxo.Tessera.Core.Utilities
             };
         }
 
+        /// <summary>
+        /// Compares two numbers after removing characters other than digits and "+", or after
+        /// <see cref="NormalizePhoneNumber"/> when a country is given. A national "0" is not removed, and two texts
+        /// without any digit are reported as equal.
+        /// </summary>
+        /// <param name="phone1">First number.</param>
+        /// <param name="phone2">Second number.</param>
+        /// <param name="iso2Code">Country used to add the dialing code, or null for a direct comparison.</param>
+        /// <returns>False if either number is blank.</returns>
         public static bool AreSamePhoneNumber(string phone1, string phone2, string? iso2Code = null)
         {
             if (string.IsNullOrWhiteSpace(phone1) || string.IsNullOrWhiteSpace(phone2))
@@ -726,6 +851,14 @@ namespace Kalyxo.Tessera.Core.Utilities
             return clean1.Equals(clean2, StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>
+        /// Builds a random number with the dialing code and national length of a country, for test data. It uses a
+        /// non-cryptographic generator and the result is not guaranteed to pass
+        /// <see cref="IsValidPhoneNumber(string, string)"/>.
+        /// </summary>
+        /// <param name="iso2Code">Upper-case two-letter country code; in lower case the mobile prefix defaults to "7".</param>
+        /// <param name="isMobile">Whether to start with a mobile prefix ("7" for countries without a defined list); otherwise the first digit is random.</param>
+        /// <returns>The number starting with "+". A country without a pattern throws an ArgumentException.</returns>
         public static string GenerateRandomPhoneNumber(string iso2Code, bool isMobile = true)
         {
             var pattern = GetPhonePattern(iso2Code);
@@ -797,15 +930,40 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
     }
 
+    /// <summary>
+    /// Phone numbering data of one country.
+    /// </summary>
     public class PhonePattern
     {
+        /// <summary>
+        /// Two-letter country code.
+        /// </summary>
         public string CountryCode { get; set; } = string.Empty;
+        /// <summary>
+        /// Country name, in French in the built-in data.
+        /// </summary>
         public string CountryName { get; set; } = string.Empty;
+        /// <summary>
+        /// International dialing code, without "+".
+        /// </summary>
         public string PhoneCode { get; set; } = string.Empty;
+        /// <summary>
+        /// Regular expression used for validation: optional "+" and dialing code, optional "0", then the national
+        /// digits.
+        /// </summary>
         public string RegexPattern { get; set; } = string.Empty;
+        /// <summary>
+        /// Recorded national number length; some expressions also accept other lengths.
+        /// </summary>
         public int LocalNumberLength { get; set; }
+        /// <summary>
+        /// Display layout where "X" stands for a digit.
+        /// </summary>
         public string Format { get; set; } = string.Empty;
 
+        /// <summary>
+        /// Creates a pattern; the values are stored as given, without validation.
+        /// </summary>
         public PhonePattern(string countryCode, string countryName, string phoneCode, string regexPattern, int localNumberLength, string format)
         {
             CountryCode = countryCode;
@@ -816,26 +974,69 @@ namespace Kalyxo.Tessera.Core.Utilities
             Format = format;
         }
 
+        /// <summary>
+        /// Returns the country name followed by the dialing code in parentheses.
+        /// </summary>
         public override string ToString()
         {
             return $"{CountryName} (+{PhoneCode})";
         }
     }
 
+    /// <summary>
+    /// Result of <see cref="PhoneUtils.ParsePhoneNumber"/>.
+    /// </summary>
     public class PhoneNumberInfo
     {
+        /// <summary>
+        /// Number as supplied.
+        /// </summary>
         public string OriginalNumber { get; set; } = string.Empty;
+        /// <summary>
+        /// Number reduced to digits and "+".
+        /// </summary>
         public string CleanNumber { get; set; } = string.Empty;
+        /// <summary>
+        /// Whether the number matches the pattern of the detected country.
+        /// </summary>
         public bool IsValid { get; set; }
+        /// <summary>
+        /// Two-letter code of the detected country, or null if none was detected.
+        /// </summary>
         public string? CountryCode { get; set; }
+        /// <summary>
+        /// Dialing code of the detected country, or empty.
+        /// </summary>
         public string PhoneCode { get; set; } = string.Empty;
+        /// <summary>
+        /// French name of the detected country, or empty.
+        /// </summary>
         public string CountryName { get; set; } = string.Empty;
+        /// <summary>
+        /// Number without its dialing code; a national "0" is kept.
+        /// </summary>
         public string LocalNumber { get; set; } = string.Empty;
+        /// <summary>
+        /// Formatted number with the dialing code; can lose digits (see <see cref="PhoneUtils.FormatPhoneNumber"/>).
+        /// </summary>
         public string FormattedInternational { get; set; } = string.Empty;
+        /// <summary>
+        /// Formatted number without the dialing code; can lose digits (see
+        /// <see cref="PhoneUtils.FormatPhoneNumber"/>).
+        /// </summary>
         public string FormattedLocal { get; set; } = string.Empty;
+        /// <summary>
+        /// Result of the mobile prefix check; false for invalid numbers.
+        /// </summary>
         public bool IsMobile { get; set; }
+        /// <summary>
+        /// Result of the landline check; false for invalid numbers.
+        /// </summary>
         public bool IsLandline { get; set; }
 
+        /// <summary>
+        /// Returns <see cref="FormattedInternational"/>.
+        /// </summary>
         public override string ToString()
         {
             return FormattedInternational;

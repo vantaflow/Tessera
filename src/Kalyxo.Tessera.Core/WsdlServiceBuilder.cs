@@ -289,9 +289,13 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class WsdlService
     {
+        /// <summary>Name of the service.</summary>
         public string Name { get; set; }
+        /// <summary>Target XML namespace of the service.</summary>
         public string Namespace { get; set; }
+        /// <summary>Base address of the service.</summary>
         public string Url { get; set; }
+        /// <summary>Contracts exposed by the service.</summary>
         public List<ServiceContract> Contracts { get; set; } = new();
 
         /// <summary>
@@ -322,10 +326,15 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class ServiceContract
     {
+        /// <summary>Name of the contract.</summary>
         public string Name { get; set; }
+        /// <summary>XML namespace of the contract.</summary>
         public string Namespace { get; set; }
+        /// <summary>Type that implements the contract.</summary>
         public Type Implementation { get; set; }
+        /// <summary>Operations of the contract.</summary>
         public List<ServiceOperation> Operations { get; set; } = new();
+        /// <summary>Address of the contract.</summary>
         public string Url { get; set; }
     }
 
@@ -334,9 +343,13 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class ServiceOperation
     {
+        /// <summary>Name of the operation.</summary>
         public string Name { get; set; }
+        /// <summary>Input parameters of the operation.</summary>
         public List<ServiceParameter> InputParameters { get; set; } = new();
+        /// <summary>Type returned by the operation.</summary>
         public Type ReturnType { get; set; }
+        /// <summary>True when the operation returns a task.</summary>
         public bool IsAsync { get; set; }
     }
 
@@ -345,8 +358,11 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class ServiceParameter
     {
+        /// <summary>Name of the parameter.</summary>
         public string Name { get; set; }
+        /// <summary>Type of the parameter.</summary>
         public Type Type { get; set; }
+        /// <summary>True when the parameter has no default value.</summary>
         public bool IsRequired { get; set; }
     }
 
@@ -470,8 +486,11 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class WsdlServiceInfo
     {
+        /// <summary>Name read from the WSDL document.</summary>
         public string Name { get; set; }
+        /// <summary>Target namespace read from the WSDL document.</summary>
         public string TargetNamespace { get; set; }
+        /// <summary>Services declared in the WSDL document.</summary>
         public List<ServiceInfo> Services { get; set; }
     }
 
@@ -480,7 +499,9 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class ServiceInfo
     {
+        /// <summary>Name of the service.</summary>
         public string Name { get; set; }
+        /// <summary>Ports of the service.</summary>
         public List<PortInfo> Ports { get; set; }
     }
 
@@ -489,8 +510,11 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class PortInfo
     {
+        /// <summary>Name of the port.</summary>
         public string Name { get; set; }
+        /// <summary>Binding the port refers to.</summary>
         public string Binding { get; set; }
+        /// <summary>Address of the port.</summary>
         public string Address { get; set; }
     }
 }
