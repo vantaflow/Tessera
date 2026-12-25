@@ -500,6 +500,11 @@ public sealed class EndpointTests : IAsyncLifetime
     {
         Assert.Equal(HttpStatusCode.OK, (await Envoyer("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"Asia/Tokyo\",\"to\":\"UTC\"}")).Statut);
         await Refuser("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"asia/tokyo\",\"to\":\"UTC\"}", "from");
+
+        // Une mauvaise écriture envoyée en premier ne bloque pas la bonne pour les autres clients
+        await Refuser("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"europe/paris\",\"to\":\"UTC\"}", "from");
+        await Refuser("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"Europe/Paris\",\"to\":\"utc\"}", "to");
+        Assert.Equal(HttpStatusCode.OK, (await Envoyer("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"Europe/Paris\",\"to\":\"UTC\"}")).Statut);
     }
 
     [Fact]

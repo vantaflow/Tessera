@@ -60,13 +60,9 @@ jobs:
           sudo bash .github/scripts/essayer-deploiement.sh publication
           bash .github/scripts/essayer-deployer.sh
 
-      # L'archive contient aussi les scripts du serveur : ils arrivent avec la version qui a été essayée avec eux
       - name: Archive
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          mkdir publication/outils
-          cp deploy/installer.sh deploy/copier-base.sh publication/outils/
-          tar -czf tessera-linux-x64.tar.gz -C publication .
+        run: tar -czf tessera-linux-x64.tar.gz -C publication .
 
       - name: Garder l'archive
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

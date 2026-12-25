@@ -7,13 +7,15 @@ depot=$(cd "$(dirname "$0")/../.." && pwd)
 essai=$(mktemp -d)
 trap 'rm -rf "$essai"' EXIT
 export JOURNAL="$essai/journal" ARCHIVE="$essai/archive.tar.gz" COMMIT=0123456789abcdef
-mkdir -p "$essai/bin" "$essai/contenu/outils"
-cp "$depot/deploy/installer.sh" "$depot/deploy/copier-base.sh" "$essai/contenu/outils/"
+mkdir -p "$essai/bin" "$essai/contenu"
 tar -czf "$ARCHIVE" -C "$essai/contenu" .
 
 cat > "$essai/bin/gh" <<'FIN'
 #!/usr/bin/env bash
 echo "gh $*" >> "$JOURNAL"
+case "$*" in
+  *contents/deploy/*) echo "echo script"; exit 0 ;;
+esac
 case "$1 $2" in
   "api "*) echo "$COMMIT" ;;
   "run list") echo "${EXECUTION-42}" ;;
@@ -50,6 +52,7 @@ verifier "un déploiement normal passe" deployer ATTESTATION=0
 verifier "l'attestation porte sur ce commit" note "--source-digest $COMMIT"
 verifier "elle porte sur main" note "--source-ref refs/heads/main"
 verifier "elle porte sur ce workflow" note "--signer-workflow vantaflow/Tessera/.github/workflows/ci.yml"
+verifier "les scripts lancés sous root viennent de ce commit" note "contents/deploy/installer.sh?ref=$COMMIT"
 verifier "les scripts du serveur sont remplacés" note "/opt/tessera/outils '/tmp/distant/installer.sh'"
 verifier "un échec sur le serveur est rendu" refuse INSTALLATION=1
 echo "Déploiement depuis le poste : tout est passé."

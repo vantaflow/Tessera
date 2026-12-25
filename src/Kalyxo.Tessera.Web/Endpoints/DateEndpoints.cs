@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 
 namespace Kalyxo.Tessera.Web.Endpoints;
@@ -49,8 +48,6 @@ internal static class DateEndpoints
             """{"dateTime":"2026-12-25T14:30:00","from":"Europe/Paris","to":"Asia/Kolkata"}""",
             """{"dateTime":"2026-12-25T19:00:00","offset":"+05:30","utc":"2026-12-25T13:30:00Z","ambiguous":false}"""));
     }
-
-    private static readonly ConcurrentDictionary<string, string> ZoneNames = new(StringComparer.OrdinalIgnoreCase);
 
     private static AddDaysResponse Add(AddDaysRequest request)
     {
@@ -172,7 +169,7 @@ internal static class DateEndpoints
             && parts[0] is not ("posix" or "right" or "localtime" or "posixrules");
 
         // .NET retrouve un fuseau déjà lu sans tenir compte de la casse : « asia/tokyo » dépendrait des appels précédents
-        return isSafe && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId && ZoneNames.GetOrAdd(id, id) == id
+        return isSafe && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) && zone.HasIanaId && zone.Id == id
             ? zone
             : throw new InvalidInputException(field, "An IANA time zone is expected, such as \"Africa/Dakar\".");
     }

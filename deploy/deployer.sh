@@ -25,9 +25,12 @@ gh run download "$execution" --repo "$depot" --name tessera-linux-x64 --dir "$tr
 gh attestation verify "$travail/tessera-linux-x64.tar.gz" --repo "$depot" \
   --signer-workflow "$depot/.github/workflows/ci.yml" --source-ref refs/heads/main --source-digest "$commit"
 
-# Les scripts du serveur sont remplacés par ceux de cette version
+# Les scripts lancés sous root viennent du commit relu, pas de l'archive : une dépendance piégée aurait pu les y modifier
 mkdir "$travail/outils"
-tar -xzf "$travail/tessera-linux-x64.tar.gz" -C "$travail" ./outils/installer.sh ./outils/copier-base.sh
+for script in installer.sh copier-base.sh; do
+  gh api -H "Accept: application/vnd.github.raw" "repos/$depot/contents/deploy/$script?ref=$commit" > "$travail/outils/$script"
+  bash -n "$travail/outils/$script"
+done
 
 distant=$(ssh "$serveur" mktemp -d)
 scp -q "$travail/tessera-linux-x64.tar.gz" "$travail/outils/installer.sh" "$travail/outils/copier-base.sh" "$serveur:$distant/"
