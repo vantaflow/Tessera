@@ -365,6 +365,8 @@ public sealed class EndpointTests : IAsyncLifetime
         var pourcentage = await LireQr("5404100055020357043.25");
         Assert.Equal(("percentage", "3.25"), ((string?)pourcentage["tip"]!["kind"], (string?)pourcentage["tip"]!["value"]));
 
+        Assert.Equal("1.50", (string?)(await LireQr("540210550202" + "56031.5", devise: "978"))["tip"]!["value"]);
+
         // Bénéficiaire incomplet : rien n'est inventé.
         Assert.Equal("ABCD", (string?)pourboire["merchantAccount"]!["guid"]);
         Assert.Null(pourboire["merchantAccount"]!["id"]);

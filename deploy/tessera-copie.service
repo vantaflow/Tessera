@@ -1,0 +1,15 @@
+# /etc/systemd/system/tessera-copie.service
+[Unit]
+Description=Tessera - copie quotidienne de la base
+
+[Service]
+Type=oneshot
+User=tessera
+Group=tessera
+ExecStart=/opt/tessera/outils/copier-base.sh /var/lib/tessera
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/tessera

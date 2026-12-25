@@ -1,0 +1,10 @@
+# /etc/systemd/system/tessera-copie.timer
+[Unit]
+Description=Tessera - copie quotidienne de la base
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

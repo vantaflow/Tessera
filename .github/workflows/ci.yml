@@ -53,3 +53,8 @@ jobs:
         run: |
           dotnet publish src/Kalyxo.Tessera.Web --configuration Release --runtime linux-x64 --self-contained --output publication -warnaserror:NU1901,NU1902,NU1903,NU1904
           bash .github/scripts/essayer-service.sh publication
+
+      - name: Déploiement, retour arrière et restauration
+        run: |
+          sudo apt-get install --yes --quiet sqlite3 tzdata-legacy
+          bash .github/scripts/essayer-deploiement.sh publication

@@ -70,7 +70,7 @@ internal static class PaymentEndpoints
 
         api.MapPost("/amounts/round", Round).Documented<RoundResponse>(new RouteDoc(
             "Round an amount",
-            "0 to 4 decimals; the answer always has as many as asked. Midpoints are rounded away from zero: 2.345 gives 2.35.",
+            "Below 10^15, with 0 to 4 decimals; the answer always has as many as asked. Midpoints are rounded away from zero: 2.345 gives 2.35.",
             "/v1/amounts/round",
             """{"amount":"2.345","decimals":2}""",
             """{"amount":"2.35"}"""));
@@ -153,11 +153,13 @@ internal static class PaymentEndpoints
     // Sans décimales pour un montant entier, comme dans le code ; sinon avec toutes celles de la devise
     private static string? AmountOf(EmvPaymentData data)
     {
-        if (data.Amount == 0)
-            return null;
+        return data.Amount == 0 ? null : InCurrency(data.Amount, data.CurrencyCode);
+    }
 
-        var isWhole = decimal.Truncate(data.Amount) == data.Amount;
-        return Input.Write(data.Amount, isWhole ? 0 : EmvQrCode.CurrencyDecimals(data.CurrencyCode));
+    private static string InCurrency(decimal amount, string currencyCode)
+    {
+        var isWhole = decimal.Truncate(amount) == amount;
+        return Input.Write(amount, isWhole ? 0 : EmvQrCode.CurrencyDecimals(currencyCode));
     }
 
     private static string? ModeOf(EmvPaymentData data)
@@ -177,7 +179,7 @@ internal static class PaymentEndpoints
         return data.TipOrFeeIndicator switch
         {
             "01" => new QrTip("prompt", null),
-            "02" => new QrTip("fixed", Input.Write(data.FixedFee!.Value)),
+            "02" => new QrTip("fixed", InCurrency(data.FixedFee!.Value, data.CurrencyCode)),
             "03" => new QrTip("percentage", Input.Write(data.PercentageFee!.Value)),
             _ => null
         };
