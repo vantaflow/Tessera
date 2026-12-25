@@ -15,7 +15,8 @@ public static class TesseraApp
 
     /// <param name="options">Réglages.</param>
     /// <param name="mapMore">Routes ajoutées par les tests.</param>
-    public static WebApplication Build(TesseraOptions options, Action<WebApplication>? mapMore = null)
+    /// <param name="configure">Services ajoutés par les tests.</param>
+    public static WebApplication Build(TesseraOptions options, Action<WebApplication>? mapMore = null, Action<WebApplicationBuilder>? configure = null)
     {
         StartupChecks.Run(StartupChecks.Required);
 
@@ -26,7 +27,13 @@ public static class TesseraApp
             kestrel.Limits.MaxRequestBodySize = MaxBodySize;
         });
 
+        // Les messages du cadre peuvent citer une valeur reçue : seuls les nôtres et ses avertissements de démarrage sortent
+        builder.Logging.AddSimpleConsole(console => console.SingleLine = true);
+        builder.Logging.AddFilter("Microsoft", LogLevel.None);
+        builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Information);
+
         builder.Services.AddRouting();
+        builder.Services.AddKeyRateLimiter();
         builder.Services.AddProblemDetails();
         builder.Services.Configure<RouteHandlerOptions>(routes => routes.ThrowOnBadRequest = true);
         builder.Services.ConfigureHttpJsonOptions(json =>
@@ -43,10 +50,17 @@ public static class TesseraApp
         var database = new Database(options.DataDirectory);
         database.Initialize();
         builder.Services.AddSingleton(database);
+        builder.Services.AddSingleton<ApiKeys>();
+        configure?.Invoke(builder);
 
         var app = builder.Build();
+        app.UseRequestLog();
         app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = Problems.WriteException });
         app.UseStatusCodePages(pages => Problems.FromStatus(pages.HttpContext.Response.StatusCode).ExecuteAsync(pages.HttpContext));
+
+        app.UseRouting();
+        app.UseApiKeys();
+        app.UseRateLimiter();
 
         app.MapGet("/health", Health);
         mapMore?.Invoke(app);

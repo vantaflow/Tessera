@@ -5,7 +5,7 @@ namespace Kalyxo.Tessera.Web;
 /// <summary>
 /// Réponses d'erreur, toutes au format application/problem+json avec un code stable.
 /// </summary>
-public static class Problems
+public static partial class Problems
 {
     public static IResult Create(int status, string code, string title, IDictionary<string, string[]>? errors = null)
     {
@@ -46,6 +46,11 @@ public static class Problems
         if (exception is BadHttpRequestException bad)
             return FromStatus(bad.StatusCode).ExecuteAsync(context);
 
+        LogUnexpected(context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Tessera.Errors"),
+            exception?.GetType().FullName ?? "inconnue", exception?.TargetSite?.DeclaringType?.FullName ?? "inconnu");
         return Create(StatusCodes.Status500InternalServerError, "internal_error", "An unexpected error occurred.").ExecuteAsync(context);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Exception imprévue {Type} dans {Source}")]
+    private static partial void LogUnexpected(ILogger logger, string type, string source);
 }

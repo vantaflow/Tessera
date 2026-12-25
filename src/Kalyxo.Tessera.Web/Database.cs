@@ -7,6 +7,22 @@ namespace Kalyxo.Tessera.Web;
 /// </summary>
 public sealed class Database
 {
+    // Chaque version ajoute sans rien retirer : un programme plus ancien sait lire une base plus récente,
+    // ce qui permet de revenir en arrière après un déploiement.
+    private static readonly string[] Migrations =
+    [
+        """
+        CREATE TABLE api_keys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            prefix TEXT NOT NULL,
+            hash BLOB NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            revoked_at TEXT
+        );
+        """,
+    ];
+
     private readonly string _connectionString;
 
     public Database(string directory)
@@ -24,12 +40,43 @@ public sealed class Database
         return connection;
     }
 
-    /// <summary>Crée la base si elle n'existe pas. Le mode WAL laisse lire pendant une écriture.</summary>
+    /// <summary>
+    /// Crée la base si elle n'existe pas, lisible par son seul propriétaire, et la met à jour. Le mode WAL laisse lire
+    /// pendant une écriture.
+    /// </summary>
     public void Initialize()
     {
+        if (!File.Exists(FilePath))
+        {
+            var options = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+            using var file = new FileStream(FilePath, options);
+        }
+
         using var connection = Open();
+        Execute(connection, null, "PRAGMA journal_mode = WAL;");
+
+        // Transaction immédiate : le service et la ligne de commande peuvent démarrer en même temps
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var read = connection.CreateCommand();
+        read.Transaction = transaction;
+        read.CommandText = "PRAGMA user_version;";
+        var version = Convert.ToInt32(read.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
+        for (var i = version; i < Migrations.Length; i++)
+        {
+            Execute(connection, transaction, Migrations[i] + $"PRAGMA user_version = {i + 1};");
+        }
+
+        transaction.Commit();
+    }
+
+    private static void Execute(SqliteConnection connection, SqliteTransaction? transaction, string sql)
+    {
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA journal_mode = WAL;";
+        command.Transaction = transaction;
+        command.CommandText = sql;
         command.ExecuteNonQuery();
     }
 
