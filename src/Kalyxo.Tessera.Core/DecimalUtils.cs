@@ -3,6 +3,14 @@ using System.Globalization;
 namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
+    /// Amount split into net, VAT and gross; net + VAT equals gross.
+    /// </summary>
+    /// <param name="Net">Amount without VAT.</param>
+    /// <param name="Vat">VAT.</param>
+    /// <param name="Gross">Amount including VAT.</param>
+    public readonly record struct VatBreakdown(decimal Net, decimal Vat, decimal Gross);
+
+    /// <summary>
     /// Rounding, formatting, parsing and calculation helpers for decimal values.
     /// </summary>
     public static class DecimalUtils
@@ -286,15 +294,14 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
 
         /// <summary>
-        /// Returns the given percentage of a value. The ratio percentage / 100 is first rounded to decimalPlaces + 2
-        /// decimals, so a small decimalPlaces loses precision: with 0, 19.25 percent is applied as 19 percent.
+        /// Returns the given percentage of a value. Only the result is rounded, midpoints away from zero.
         /// </summary>
         /// <param name="value">Base value.</param>
         /// <param name="percentage">Percentage, for example 19.25 for 19.25 percent.</param>
         /// <param name="decimalPlaces">Decimals of the result.</param>
         public static decimal CalculatePercentage(decimal value, decimal percentage, int decimalPlaces = 2)
         {
-            return MultiplyWithPrecision(value, DivideWithPrecision(percentage, 100m, decimalPlaces + 2), decimalPlaces);
+            return RoundToDecimalPlaces(value * percentage / 100m, decimalPlaces);
         }
 
         /// <summary>
@@ -320,25 +327,23 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// <param name="decimalPlaces">Decimals of the result.</param>
         public static decimal ApplyVat(decimal amount, decimal vatRate, int decimalPlaces = 2)
         {
-            return AddWithPrecision(amount, CalculatePercentage(amount, vatRate, decimalPlaces + 2), decimalPlaces);
+            return RoundToDecimalPlaces(amount + amount * vatRate / 100m, decimalPlaces);
         }
 
         /// <summary>
-        /// Returns the amount without VAT from an amount including it. The ratio vatRate / 100 is first rounded to
-        /// decimalPlaces + 2 decimals, so with 0 decimal places a rate of 19.25 is applied as 19.
+        /// Returns the amount without VAT from an amount including it. Only the result is rounded.
         /// </summary>
         /// <param name="amountWithVat">Amount including VAT.</param>
         /// <param name="vatRate">VAT rate as a percentage.</param>
         /// <param name="decimalPlaces">Decimals of the result.</param>
         public static decimal RemoveVat(decimal amountWithVat, decimal vatRate, int decimalPlaces = 2)
         {
-            return DivideWithPrecision(amountWithVat, AddWithPrecision(1m, DivideWithPrecision(vatRate, 100m, decimalPlaces + 2), decimalPlaces + 2), decimalPlaces);
+            return DivideWithPrecision(amountWithVat * 100m, 100m + vatRate, decimalPlaces);
         }
 
         /// <summary>
-        /// Returns the VAT on an amount that does not include it, computed with <see cref="CalculatePercentage"/>.
-        /// With 0 decimal places a rate of 19.25 is applied as 19, so the result can differ from the one of
-        /// <see cref="ApplyVat"/>.
+        /// Returns the VAT on an amount that does not include it. Only the result is rounded. For an amount, its VAT
+        /// and a total that always add up, use <see cref="BreakDownVat"/>.
         /// </summary>
         /// <param name="amount">Amount without VAT.</param>
         /// <param name="vatRate">VAT rate as a percentage.</param>
@@ -346,6 +351,39 @@ namespace Kalyxo.Tessera.Core.Utilities
         public static decimal CalculateVatAmount(decimal amount, decimal vatRate, int decimalPlaces = 2)
         {
             return CalculatePercentage(amount, vatRate, decimalPlaces);
+        }
+
+        /// <summary>
+        /// Splits an amount into net, VAT and gross, so that net + VAT always equals gross. The amount given is kept
+        /// as it is: only the VAT (or the net, when the amount includes VAT) is rounded, midpoints away from zero.
+        /// </summary>
+        /// <param name="amount">Amount, below 10^15 in absolute value; negative for a credit note.</param>
+        /// <param name="rate">VAT rate as a percentage, from 0 to 100, with at most four decimals.</param>
+        /// <param name="decimals">Decimals of the currency, from 0 to 4.</param>
+        /// <param name="amountIncludesVat">True when the amount is the gross amount.</param>
+        /// <exception cref="ArgumentException">A value is out of range, or more precise than allowed.</exception>
+        public static VatBreakdown BreakDownVat(decimal amount, decimal rate, int decimals, bool amountIncludesVat)
+        {
+            if (decimals is < 0 or > 4)
+                throw new ArgumentOutOfRangeException(nameof(decimals), "From 0 to 4 decimals are accepted.");
+
+            if (rate is < 0 or > 100 || decimal.Round(rate, 4) != rate)
+                throw new ArgumentOutOfRangeException(nameof(rate), "The rate goes from 0 to 100, with at most four decimals.");
+
+            if (amount is <= -1_000_000_000_000_000m or >= 1_000_000_000_000_000m)
+                throw new ArgumentOutOfRangeException(nameof(amount), "The amount must be below 10^15.");
+
+            if (decimal.Round(amount, decimals) != amount)
+                throw new ArgumentException($"The amount has more than {decimals} decimals.", nameof(amount));
+
+            if (amountIncludesVat)
+            {
+                var net = RemoveVat(amount, rate, decimals);
+                return new VatBreakdown(net, amount - net, amount);
+            }
+
+            var vat = CalculateVatAmount(amount, rate, decimals);
+            return new VatBreakdown(amount, vat, amount + vat);
         }
 
         /// <summary>
@@ -417,8 +455,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
 
         /// <summary>
-        /// Returns the final amount (principal plus simple interest). The ratio annualRate / 100 is first rounded to
-        /// decimalPlaces + 2 decimals, which loses precision when decimalPlaces is small.
+        /// Returns the final amount (principal plus simple interest). Only the result is rounded.
         /// </summary>
         /// <param name="principal">Initial amount.</param>
         /// <param name="annualRate">Yearly rate as a percentage.</param>
@@ -426,8 +463,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// <param name="decimalPlaces">Decimals of the result.</param>
         public static decimal CalculateSimpleInterest(decimal principal, decimal annualRate, int years, int decimalPlaces = 2)
         {
-            var interest = MultiplyWithPrecision(principal, MultiplyWithPrecision(DivideWithPrecision(annualRate, 100m, decimalPlaces + 2), years, decimalPlaces + 2), decimalPlaces);
-            return AddWithPrecision(principal, interest, decimalPlaces);
+            return RoundToDecimalPlaces(principal + principal * annualRate * years / 100m, decimalPlaces);
         }
 
         /// <summary>

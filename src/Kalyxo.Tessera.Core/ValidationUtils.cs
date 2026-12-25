@@ -5,6 +5,14 @@ using System.Text.RegularExpressions;
 namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
+    /// Result of the check of a VAT number.
+    /// </summary>
+    /// <param name="IsValid">True when the number follows the rule of its country.</param>
+    /// <param name="CountryCode">Country of the rule applied ("EL" for Greece); null when it is missing or not supported.</param>
+    /// <param name="IsKeyVerified">True when the check digits were verified, false when only the format was.</param>
+    public readonly record struct VatNumberCheck(bool IsValid, string? CountryCode, bool IsKeyVerified);
+
+    /// <summary>
     /// Provides advanced validation utilities for financial and business data
     /// </summary>
     public static class ValidationUtils
@@ -16,33 +24,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static bool IsValidIban(string iban)
         {
-            if (string.IsNullOrWhiteSpace(iban))
-                return false;
-
-            // Remove spaces and convert to uppercase
-            iban = iban.Replace(" ", "").ToUpperInvariant();
-
-            // IBAN must be between 15 and 34 characters
-            if (iban.Length < 15 || iban.Length > 34)
-                return false;
-
-            // First two characters must be letters (country code)
-            if (!char.IsLetter(iban[0]) || !char.IsLetter(iban[1]))
-                return false;
-
-            // Next two characters must be digits (check digits)
-            if (!char.IsDigit(iban[2]) || !char.IsDigit(iban[3]))
-                return false;
-
-            // Rearrange: move first 4 characters to end
-            var rearranged = iban.Substring(4) + iban.Substring(0, 4);
-
-            // Convert letters to numbers (A=10, B=11, ..., Z=35)
-            var numericString = string.Concat(rearranged.Select(c =>
-                char.IsLetter(c) ? ((int)c - 55).ToString() : c.ToString()));
-
-            // Calculate mod 97
-            return Mod97(numericString) == 1;
+            return BankCodes.CheckIban(iban) == BankCodeError.None;
         }
 
         /// <summary>
@@ -53,7 +35,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(iban))
                 return iban;
 
-            iban = iban.Replace(" ", "").ToUpperInvariant();
+            iban = BankCodes.Normalize(iban);
             
             if (!IsValidIban(iban))
                 return iban;
@@ -70,22 +52,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(iban))
                 return string.Empty;
 
-            iban = iban.Replace(" ", "").ToUpperInvariant();
+            iban = BankCodes.Normalize(iban);
             
             if (iban.Length >= 2)
                 return iban.Substring(0, 2);
 
             return string.Empty;
-        }
-
-        private static int Mod97(string number)
-        {
-            var remainder = 0;
-            foreach (var digit in number)
-            {
-                remainder = (remainder * 10 + (digit - '0')) % 97;
-            }
-            return remainder;
         }
 
         #endregion
@@ -183,38 +155,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static bool IsValidBic(string bic)
         {
-            if (string.IsNullOrWhiteSpace(bic))
-                return false;
-
-            bic = bic.Replace(" ", "").ToUpperInvariant();
-
-            // BIC must be 8 or 11 characters
-            if (bic.Length != 8 && bic.Length != 11)
-                return false;
-
-            // Format: AAAABBCCXXX
-            // AAAA: Bank code (4 letters)
-            // BB: Country code (2 letters)
-            // CC: Location code (2 letters or digits)
-            // XXX: Branch code (3 letters or digits) - optional
-
-            // First 4 must be letters
-            if (!bic.Substring(0, 4).All(char.IsLetter))
-                return false;
-
-            // Next 2 must be letters (country code)
-            if (!bic.Substring(4, 2).All(char.IsLetter))
-                return false;
-
-            // Next 2 must be alphanumeric
-            if (!bic.Substring(6, 2).All(char.IsLetterOrDigit))
-                return false;
-
-            // If 11 characters, last 3 must be alphanumeric
-            if (bic.Length == 11 && !bic.Substring(8, 3).All(char.IsLetterOrDigit))
-                return false;
-
-            return true;
+            return BankCodes.CheckBic(bic) == BankCodeError.None;
         }
 
         /// <summary>
@@ -225,7 +166,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(bic))
                 return string.Empty;
 
-            bic = bic.Replace(" ", "").ToUpperInvariant();
+            bic = BankCodes.Normalize(bic);
 
             if (bic.Length >= 6)
                 return bic.Substring(4, 2);
@@ -247,8 +188,27 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static bool IsValidVatNumber(string vatNumber, string countryCode = null)
         {
+            return CheckVatNumber(vatNumber, countryCode).IsValid;
+        }
+
+        /// <summary>
+        /// Same check as <see cref="IsValidVatNumber"/>, with the country found and whether the check digits could be
+        /// verified. Some countries and a few rare forms are checked on their format only.
+        /// </summary>
+        /// <param name="vatNumber">VAT number, with or without its two-letter prefix.</param>
+        /// <param name="countryCode">Country; needed when the number has no prefix.</param>
+        public static VatNumberCheck CheckVatNumber(string vatNumber, string? countryCode = null)
+        {
+            var isCountryGiven = !string.IsNullOrWhiteSpace(countryCode);
+            if (isCountryGiven)
+                countryCode = VatRules.NormalizeCountry(countryCode!.Trim().ToUpperInvariant());
+
+            // Without a known country, nothing can be checked; a number without a country may still have a prefix
+            if (isCountryGiven && !VatRules.IsKnownCountry(countryCode!))
+                return new VatNumberCheck(false, null, false);
+
             if (string.IsNullOrWhiteSpace(vatNumber))
-                return false;
+                return new VatNumberCheck(false, isCountryGiven ? countryCode : null, false);
 
             // Separators are ignored: any white space (non-breaking spaces included), hyphens and dots
             vatNumber = new string(vatNumber.Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '.').ToArray())
@@ -258,24 +218,22 @@ namespace Kalyxo.Tessera.Core.Utilities
                 ? VatRules.NormalizeCountry(vatNumber.Substring(0, 2))
                 : null;
 
-            if (string.IsNullOrWhiteSpace(countryCode))
+            if (!isCountryGiven)
             {
                 // No country code provided: the two-letter prefix is the country.
                 // A number without prefix cannot be checked: the country must be given.
                 if (prefix == null)
-                    return false;
+                    return new VatNumberCheck(false, null, false);
 
                 countryCode = prefix;
                 vatNumber = vatNumber.Substring(2);
             }
             else
             {
-                countryCode = VatRules.NormalizeCountry(countryCode.Trim().ToUpperInvariant());
-
                 // A number carrying the prefix of another country is refused. This comes first because a French
                 // key may be two letters: without it, "DE123456789" given as French would pass on its format.
                 if (prefix != null && prefix != countryCode && VatRules.IsKnownCountry(prefix))
-                    return false;
+                    return new VatNumberCheck(false, countryCode, false);
 
                 // The prefix is removed only when it matches the country code
                 if (prefix == countryCode)
@@ -283,7 +241,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             }
 
             // Format and, where the rule is known, check digit of the country; unknown country: false
-            return VatRules.IsValid(countryCode, vatNumber);
+            if (!VatRules.IsKnownCountry(countryCode!))
+                return new VatNumberCheck(false, null, false);
+
+            var isValid = VatRules.IsValid(countryCode!, vatNumber);
+            return new VatNumberCheck(isValid, countryCode, isValid && VatRules.HasCheckedKey(countryCode!, vatNumber));
         }
 
         #endregion

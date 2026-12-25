@@ -55,6 +55,23 @@ namespace Kalyxo.Tessera.Core.Utilities
             return countryCode == "GR" ? "EL" : countryCode;
         }
 
+        /// <summary>
+        /// Says whether the rule of a valid number includes its check digits, or its format only.
+        /// </summary>
+        public static bool HasCheckedKey(string countryCode, string number)
+        {
+            return countryCode switch
+            {
+                "AT" or "BE" or "DE" or "DK" or "EL" or "FI" or "HR" or "HU" or "IT" or "LU" or "NL" or "PL" or "PT" or "SE" or "SK" => true,
+                "ES" => "KLM".IndexOf(number[0]) < 0,
+                "FR" => IsAsciiDigits(number.Substring(0, 2)),
+                "GB" => number.Length != 5,
+                "IE" => char.IsAsciiDigit(number[1]),
+                // Format only, and any country added without being listed here: never claim a check that was not made
+                _ => false
+            };
+        }
+
         public static bool IsKnownCountry(string countryCode)
         {
             return Rules.ContainsKey(countryCode);

@@ -288,4 +288,45 @@ public class ValidationUtilsVatTests
         Assert.False(ValidationUtils.IsValidVatNumber(numero));
         Assert.False(ValidationUtils.IsValidVatNumber(numero, "FR"));
     }
+
+    [Theory]
+    [MemberData(nameof(NumerosReelsACle))]
+    public void CheckVatNumber_dit_la_cle_verifiee_pour_chaque_pays_a_cle(string pays, string numero, int position)
+    {
+        Assert.Equal(new VatNumberCheck(true, pays, true), ValidationUtils.CheckVatNumber(pays + numero));
+        Assert.Equal(new VatNumberCheck(false, pays, false), ValidationUtils.CheckVatNumber(pays + AvecUnChiffreModifie(numero, position)));
+    }
+
+    [Theory]
+    [MemberData(nameof(FormatsSeuls))]
+    public void CheckVatNumber_ne_dit_pas_la_cle_verifiee_quand_seul_le_format_l_est(string pays, string bonFormat, string mauvaisFormat)
+    {
+        Assert.Equal(new VatNumberCheck(true, pays, false), ValidationUtils.CheckVatNumber(pays + bonFormat));
+        Assert.Equal(new VatNumberCheck(false, pays, false), ValidationUtils.CheckVatNumber(pays + mauvaisFormat));
+    }
+
+    [Theory]
+    [InlineData("ES", "K1234567L")]
+    [InlineData("ES", "L1234567A")]
+    [InlineData("ES", "M1234567Z")]
+    [InlineData("IE", "1A23456B")]
+    [InlineData("FR", "0J123456789")]
+    [InlineData("FR", "K7399859412")]
+    [InlineData("GB", "GD001")]
+    [InlineData("GB", "HA599")]
+    public void CheckVatNumber_signale_les_familles_sans_cle_des_pays_a_cle(string pays, string numero)
+    {
+        Assert.Equal(new VatNumberCheck(true, pays, false), ValidationUtils.CheckVatNumber(numero, pays));
+    }
+
+    [Fact]
+    public void CheckVatNumber_ne_nomme_un_pays_que_s_il_est_connu()
+    {
+        Assert.Equal(new VatNumberCheck(false, null, false), ValidationUtils.CheckVatNumber("FR40303265045", "US"));
+        Assert.Equal(new VatNumberCheck(false, null, false), ValidationUtils.CheckVatNumber("US123456789"));
+        Assert.Equal(new VatNumberCheck(false, null, false), ValidationUtils.CheckVatNumber("123456789"));
+        Assert.Equal(new VatNumberCheck(false, null, false), ValidationUtils.CheckVatNumber(" "));
+        Assert.Equal(new VatNumberCheck(false, "FR", false), ValidationUtils.CheckVatNumber(" ", "FR"));
+        Assert.Equal(new VatNumberCheck(false, "FR", false), ValidationUtils.CheckVatNumber("DE136695976", "FR"));
+    }
 }

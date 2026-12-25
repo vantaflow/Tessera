@@ -34,22 +34,5 @@ namespace Kalyxo.Tessera.Core.Utilities
             ["8011"] = "Doctors",
             ["8062"] = "Hospitals"
         };
-
-        /// <summary>
-        /// Currency Codes - ISO 4217
-        /// </summary>
-        public static Dictionary<string, string> Currencies = new Dictionary<string, string>
-        {
-            // Africa
-            ["952"] = "XOF - West African CFA",
-            ["950"] = "XAF - Central African CFA",
-            
-            // Major World Currencies
-            ["840"] = "USD - US Dollar",
-            ["978"] = "EUR - Euro",
-            ["826"] = "GBP - British Pound",
-            ["392"] = "JPY - Japanese Yen",
-            ["156"] = "CNY - Chinese Yuan"
-        };
     }
 }

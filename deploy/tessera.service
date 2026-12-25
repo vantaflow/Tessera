@@ -1,0 +1,46 @@
+# /etc/systemd/system/tessera.service
+[Unit]
+Description=Tessera - API de validation, de paiement et de dates
+After=network.target
+# Une version qui plante en boucle ne doit pas empêcher le retour à la précédente (5 démarrages en 10 s par défaut)
+StartLimitIntervalSec=0
+
+[Service]
+User=tessera
+Group=tessera
+ExecStart=/opt/tessera/current/tessera
+WorkingDirectory=/opt/tessera/current
+Environment=TESSERA_DATA=/var/lib/tessera TESSERA_URL=http://127.0.0.1:8800
+Restart=always
+RestartSec=2
+
+# Le serveur héberge d'autres sites : Tessera ne peut ni les lire, ni prendre leurs ressources
+StateDirectory=tessera
+StateDirectoryMode=0700
+UMask=0077
+MemoryMax=512M
+CPUQuota=150%
+TasksMax=200
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+SystemCallArchitectures=native
+InaccessiblePaths=-/srv -/var/www -/etc/caddy
+
+[Install]
+WantedBy=multi-user.target
