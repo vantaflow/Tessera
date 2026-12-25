@@ -10,10 +10,12 @@ namespace Kalyxo.Tessera.Web;
 /// </summary>
 /// <param name="Title">Ce que fait la route, en quelques mots.</param>
 /// <param name="Description">Ce qu'il faut savoir pour s'en servir.</param>
+/// <param name="TitleFr">Même titre, en français.</param>
+/// <param name="DescriptionFr">Même texte, en français.</param>
 /// <param name="Path">Adresse d'exemple.</param>
 /// <param name="Request">Corps d'exemple, ou null pour une lecture.</param>
 /// <param name="Response">Réponse exacte à cet exemple.</param>
-public sealed record RouteDoc(string Title, string Description, string Path, string? Request, string Response);
+public sealed record RouteDoc(string Title, string Description, string TitleFr, string DescriptionFr, string Path, string? Request, string Response);
 
 public static class RouteDocs
 {

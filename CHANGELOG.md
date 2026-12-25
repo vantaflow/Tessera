@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed `EmvCodes.Currencies`, a partial copy: use `Currencies`.
 
 ### Added
+- Website in French and English: home page, API documentation, .NET reference sorted by subject, service status.
 - `Kalyxo.Tessera.Web`: the HTTP API of Tessera (validation, countries and currencies, phone numbers,
   payment QR codes, amounts, dates), protected by access keys.
 - `Currencies`: the active currencies of ISO 4217 with their numeric code and decimals.

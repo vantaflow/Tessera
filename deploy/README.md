@@ -7,6 +7,7 @@ Le service tourne sur le serveur, derrière Caddy, sous l'utilisateur `tessera`.
 |---|---|
 | Déployer la dernière version de `main` | `deploy/deployer.sh` |
 | Revenir à la version précédente | `deploy/deployer.sh --retour` |
+| Publier le site (`kalyxo.cc/tessera`) | `deploy/publier-site.sh` |
 | Créer une clé | `ssh vps sudo -u tessera /opt/tessera/current/tessera keys create <nom>` |
 | Lister, révoquer | même commande avec `keys list`, `keys revoke <numéro>` |
 | Lire les journaux | `ssh vps sudo journalctl -u tessera` |

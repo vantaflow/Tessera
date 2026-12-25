@@ -73,15 +73,16 @@ string? currency = CountryUtils.GetCurrencyFromIso2("SN"); // "XOF"
 
 More examples: [QUICK_START_EXAMPLES.md](QUICK_START_EXAMPLES.md).
 
-## Reference
+## Website
 
-Every public class and method is described in the code, and a static reference site is generated from it:
+The website (<https://kalyxo.cc/tessera/>) is generated from the code: home page, .NET reference with examples that are
+really run, and the page shown when the API is stopped. The API documentation is served by the API itself.
 
 ```bash
 dotnet run --project tools/Kalyxo.Tessera.DocGen -c Release -- site --strict
 ```
 
-`--strict` fails when a public member has no description. Continuous integration runs this command and
+`--strict` fails when a public member has no description, or when a class is missing from `Catalog.cs`. Continuous integration runs this command and
 keeps the generated site as the `reference-site` artifact.
 
 ## License
