@@ -230,4 +230,22 @@ public class ApiKeyTests
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(serveur.DatabasePath));
     }
+
+    [Fact]
+    public void Une_base_qui_ne_s_ouvre_pas_donne_un_message_clair_au_lieu_d_une_panne()
+    {
+        // Un fichier à la place du dossier : même refus que pour un utilisateur sans droit, sur toutes les machines
+        var fichier = Path.GetTempFileName();
+        try
+        {
+            var erreurs = new StringWriter();
+
+            Assert.Equal(2, KeyCommands.Run(["keys", "list"], new TesseraOptions(fichier, ""), false, TextWriter.Null, erreurs));
+            Assert.Contains("sudo -u tessera", erreurs.ToString());
+        }
+        finally
+        {
+            File.Delete(fichier);
+        }
+    }
 }
