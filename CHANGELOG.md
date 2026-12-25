@@ -28,7 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   round only their result. The rate used to be rounded first: 19.25 % was applied as 19 % without
   decimals, and 1193 including VAT gave 1003 instead of 1000.
 
+- `IsValidIban` checks the country, the length and the structure, not only the check digits. The 22
+  countries that issue IBANs without being in the official registry (Morocco, Algeria, most of West
+  and Central Africa...) are accepted.
+- `IsValidBic` refuses a country that does not exist.
+
 ### Added
+- `BankCodes`: the reason why an IBAN or a BIC is refused, and whether a country is in the registry.
 - `DecimalUtils.BreakDownVat` splits an amount into net, VAT and gross that always add up.
 
 ## [2.0.0] - 2026-12-25

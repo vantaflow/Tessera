@@ -16,33 +16,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static bool IsValidIban(string iban)
         {
-            if (string.IsNullOrWhiteSpace(iban))
-                return false;
-
-            // Remove spaces and convert to uppercase
-            iban = iban.Replace(" ", "").ToUpperInvariant();
-
-            // IBAN must be between 15 and 34 characters
-            if (iban.Length < 15 || iban.Length > 34)
-                return false;
-
-            // First two characters must be letters (country code)
-            if (!char.IsLetter(iban[0]) || !char.IsLetter(iban[1]))
-                return false;
-
-            // Next two characters must be digits (check digits)
-            if (!char.IsDigit(iban[2]) || !char.IsDigit(iban[3]))
-                return false;
-
-            // Rearrange: move first 4 characters to end
-            var rearranged = iban.Substring(4) + iban.Substring(0, 4);
-
-            // Convert letters to numbers (A=10, B=11, ..., Z=35)
-            var numericString = string.Concat(rearranged.Select(c =>
-                char.IsLetter(c) ? ((int)c - 55).ToString() : c.ToString()));
-
-            // Calculate mod 97
-            return Mod97(numericString) == 1;
+            return BankCodes.CheckIban(iban) == BankCodeError.None;
         }
 
         /// <summary>
@@ -76,16 +50,6 @@ namespace Kalyxo.Tessera.Core.Utilities
                 return iban.Substring(0, 2);
 
             return string.Empty;
-        }
-
-        private static int Mod97(string number)
-        {
-            var remainder = 0;
-            foreach (var digit in number)
-            {
-                remainder = (remainder * 10 + (digit - '0')) % 97;
-            }
-            return remainder;
         }
 
         #endregion
@@ -183,38 +147,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         /// </summary>
         public static bool IsValidBic(string bic)
         {
-            if (string.IsNullOrWhiteSpace(bic))
-                return false;
-
-            bic = bic.Replace(" ", "").ToUpperInvariant();
-
-            // BIC must be 8 or 11 characters
-            if (bic.Length != 8 && bic.Length != 11)
-                return false;
-
-            // Format: AAAABBCCXXX
-            // AAAA: Bank code (4 letters)
-            // BB: Country code (2 letters)
-            // CC: Location code (2 letters or digits)
-            // XXX: Branch code (3 letters or digits) - optional
-
-            // First 4 must be letters
-            if (!bic.Substring(0, 4).All(char.IsLetter))
-                return false;
-
-            // Next 2 must be letters (country code)
-            if (!bic.Substring(4, 2).All(char.IsLetter))
-                return false;
-
-            // Next 2 must be alphanumeric
-            if (!bic.Substring(6, 2).All(char.IsLetterOrDigit))
-                return false;
-
-            // If 11 characters, last 3 must be alphanumeric
-            if (bic.Length == 11 && !bic.Substring(8, 3).All(char.IsLetterOrDigit))
-                return false;
-
-            return true;
+            return BankCodes.CheckBic(bic) == BankCodeError.None;
         }
 
         /// <summary>
