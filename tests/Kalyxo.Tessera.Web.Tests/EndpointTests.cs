@@ -245,8 +245,6 @@ public sealed class EndpointTests : IAsyncLifetime
     [InlineData("amounts/round", "{\"amount\":\".5\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\"1.2.3\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\"1000000000000000\",\"decimals\":2}", "amount")]
-    [InlineData("amounts/round", "{\"amount\":\".5\",\"decimals\":2}", "amount")]
-    [InlineData("amounts/round", "{\"amount\":\"1.2.3\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\"--1\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\"99999999999999999999999999999999\",\"decimals\":2}", "amount")]
     [InlineData("amounts/round", "{\"amount\":\"0.123456789012345678901234567891\",\"decimals\":2}", "amount")]
