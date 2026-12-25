@@ -122,11 +122,15 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
 
         /// <summary>
-        /// Removes white space and puts letters in capitals.
+        /// Removes white space and puts the letters a to z in capitals. Every method that reads an IBAN or a BIC starts
+        /// here, so that they all see the same text.
         /// </summary>
         public static string Normalize(string code)
         {
-            return new string((code ?? string.Empty).Where(c => !char.IsWhiteSpace(c)).ToArray()).ToUpperInvariant();
+            return new string((code ?? string.Empty)
+                .Where(c => !char.IsWhiteSpace(c))
+                .Select(c => char.IsAsciiLetterLower(c) ? char.ToUpperInvariant(c) : c)
+                .ToArray());
         }
 
         private static Dictionary<string, string[]> Load(string table)

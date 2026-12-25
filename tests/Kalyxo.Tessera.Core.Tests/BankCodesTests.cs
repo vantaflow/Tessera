@@ -153,4 +153,27 @@ public class BankCodesTests
     {
         Assert.All(CountryUtils.GetAllCountries(), pays => Assert.Equal(BankCodeError.None, BankCodes.CheckBic("ABCD" + pays.Iso2 + "XX")));
     }
+
+    [Fact]
+    public void Le_pays_et_la_mise_en_forme_portent_sur_le_texte_qui_a_ete_valide()
+    {
+        // Positions 5 et 6 du texte brut : « FR » ; du texte validé : « RU ».
+        const string bic = "\tAAAFRUCC";
+
+        Assert.Equal(BankCodeError.None, BankCodes.CheckBic(bic));
+        Assert.Equal("RU", ValidationUtils.GetBicCountryCode(bic));
+
+        const string iban = "\tFR14 2004\n1010\u00A00505 0001 3M02 606 ";
+        Assert.Equal(BankCodeError.None, BankCodes.CheckIban(iban));
+        Assert.Equal("FR", ValidationUtils.GetIbanCountryCode(iban));
+        Assert.Equal("FR14 2004 1010 0505 0001 3M02 606", ValidationUtils.FormatIban(iban));
+    }
+
+    [Theory]
+    [InlineData("AAAſFRPP")]          // s long (U+017F), dont la capitale est « S »
+    [InlineData("AAAıFRPP")]          // i sans point
+    public void Une_lettre_non_latine_n_est_pas_convertie_en_lettre_latine(string bic)
+    {
+        Assert.Equal(BankCodeError.Format, BankCodes.CheckBic(bic));
+    }
 }

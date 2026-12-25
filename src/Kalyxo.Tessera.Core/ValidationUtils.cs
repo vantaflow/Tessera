@@ -27,7 +27,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(iban))
                 return iban;
 
-            iban = iban.Replace(" ", "").ToUpperInvariant();
+            iban = BankCodes.Normalize(iban);
             
             if (!IsValidIban(iban))
                 return iban;
@@ -44,7 +44,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(iban))
                 return string.Empty;
 
-            iban = iban.Replace(" ", "").ToUpperInvariant();
+            iban = BankCodes.Normalize(iban);
             
             if (iban.Length >= 2)
                 return iban.Substring(0, 2);
@@ -158,7 +158,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(bic))
                 return string.Empty;
 
-            bic = bic.Replace(" ", "").ToUpperInvariant();
+            bic = BankCodes.Normalize(bic);
 
             if (bic.Length >= 6)
                 return bic.Substring(4, 2);

@@ -330,4 +330,30 @@ public class EmvQrCodeTests
             QrCodeUtils.GenerateStaticEmvQrCode(Paiement(500m)),
             QrCodeUtils.GenerateDynamicEmvQrCode(Paiement(500m)));
     }
+
+    [Theory]
+    [InlineData("5909Bout\u202Eique")]       // renverse le sens d'affichage
+    [InlineData("5909Bout\nique")]
+    [InlineData("5909Bout\u2028ique")]
+    [InlineData("5909Bout\u0000ique")]
+    [InlineData("5909Bout\uD800ique")]       // moitié de caractère
+    public void Un_nom_qui_peut_tromper_a_l_affichage_est_refuse(string nom)
+    {
+        Assert.Equal(EmvQrCodeError.Format, Lire(nom: nom).Error);
+    }
+
+    [Fact]
+    public void Un_nom_non_latin_reste_accepte_a_la_lecture()
+    {
+        Assert.Equal("متجر دكار", Lire(nom: "5909متجر دكار").Data!.MerchantName);
+        Assert.Equal("کتاب\u200Cخانه", Lire(nom: "5909کتاب\u200Cخانه").Data!.MerchantName);
+    }
+
+    [Theory]
+    [InlineData("Bout\uFFFEique")]
+    [InlineData("Bout\uD800ique")]
+    public void Un_caractere_invalide_est_refuse_en_nommant_le_champ(string nom)
+    {
+        Assert.Equal("MerchantName", Assert.Throws<ArgumentException>(() => QrCodeUtils.GenerateEmvPaymentQrCode(Paiement(500m, nom: nom))).ParamName);
+    }
 }

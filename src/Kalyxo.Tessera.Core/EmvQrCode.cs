@@ -110,6 +110,9 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrEmpty(payload) || payload.Length > MaxPayloadLength)
                 return (null, EmvQrCodeError.Format);
 
+            if (!IsSafeToDisplay(payload))
+                return (null, EmvQrCodeError.Format);
+
             var error = ReadFields(payload, out var fields);
             if (error != EmvQrCodeError.None)
                 return (null, error);
@@ -225,6 +228,10 @@ namespace Kalyxo.Tessera.Core.Utilities
         // Many readers count bytes where EMVCo counts characters: plain ASCII is read the same way by all of them
         private static string ToPrintableText(string value, int maxLength, string field)
         {
+            // string.Normalize throws on an invalid character, without naming the field
+            if (value != null && !IsSafeToDisplay(value))
+                throw new ArgumentException("The value contains an invalid character.", field);
+
             var text = new StringBuilder();
             foreach (var c in (value ?? string.Empty).Normalize(NormalizationForm.FormD))
             {
@@ -244,6 +251,25 @@ namespace Kalyxo.Tessera.Core.Utilities
 
             var words = text.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return RequirePrintable(string.Join(' ', words), maxLength, field);
+        }
+
+        // The name read from a code is shown to the payer: control characters, line breaks and marks that reverse the
+        // direction of the text could make it look like another one. Joiners (U+200C, U+200D) are normal in some languages.
+        private static bool IsSafeToDisplay(string text)
+        {
+            foreach (var rune in text.EnumerateRunes())
+            {
+                var isDirectionMark = rune.Value is 0x061C or 0x200E or 0x200F or (>= 0x202A and <= 0x202E) or (>= 0x2066 and <= 0x2069);
+                var category = Rune.GetUnicodeCategory(rune);
+                var isUnsafe = category is UnicodeCategory.Control or UnicodeCategory.LineSeparator
+                    or UnicodeCategory.ParagraphSeparator or UnicodeCategory.OtherNotAssigned;
+
+                // An invalid sequence, such as half a character, is enumerated as U+FFFD
+                if (isDirectionMark || isUnsafe || rune == Rune.ReplacementChar)
+                    return false;
+            }
+
+            return true;
         }
 
         private static bool IsPrintable(char c)
