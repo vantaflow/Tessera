@@ -73,7 +73,7 @@ public static class TesseraApp
         app.UseRateLimiter();
 
         app.MapGet("/health", Health).ExcludeFromDescription();
-        app.MapOpenApi("/openapi/{documentName}.json");
+        app.MapOpenApiDocument();
         app.MapDocsPage();
         var api = app.MapGroup("/v1");
         api.MapValidation();

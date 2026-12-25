@@ -2,9 +2,11 @@
 # Copie cohérente de la base, même pendant une écriture. Garde les 14 dernières copies.
 # Usage : copier-base.sh <dossier des données>
 # Restaurer : arrêter le service, remplacer comptes.db par une copie, supprimer comptes.db-wal et comptes.db-shm, redémarrer.
+# Les clés révoquées depuis la copie redeviennent actives : les révoquer de nouveau (keys list, keys revoke).
 set -euo pipefail
 
-donnees="${1:?dossier des données manquant}"
+donnees=$(cd "${1:?dossier des données manquant}" && pwd)
+cd /
 base="$donnees/comptes.db"
 copies="$donnees/copies"
 garder=14

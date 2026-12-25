@@ -2,6 +2,7 @@
 # Sur le serveur, sous root : installe une version, vérifie qu'elle répond, revient seule en arrière sinon.
 # Usage : installer.sh <archive.tar.gz> | --retour
 set -euo pipefail
+umask 022
 
 racine="${TESSERA_RACINE:-/opt/tessera}"
 donnees="${TESSERA_DATA:-/var/lib/tessera}"
@@ -19,8 +20,14 @@ echec() { echo "$1" >&2; exit 1; }
 # Un lien se remplace d'un coup : à aucun moment « current » ne manque
 pointer() {
   local lien="$1" cible="$2"
+  rm -f "$lien.nouveau"
   ln -s "$cible" "$lien.nouveau"
   mv -fT "$lien.nouveau" "$lien" 2>/dev/null || { rm -f "$lien"; mv -f "$lien.nouveau" "$lien"; }
+}
+
+# Le programme livré n'est jamais lancé sous root : une archive signée peut quand même contenir une dépendance piégée
+en_utilisateur() {
+  if [ "$(id -u)" -eq 0 ]; then runuser -u "$utilisateur" -- "$@"; else "$@"; fi
 }
 
 lire() { readlink "$1" 2>/dev/null || true; }
@@ -28,7 +35,7 @@ lire() { readlink "$1" 2>/dev/null || true; }
 # Redémarre et attend la version voulue : l'ancien processus ne doit pas répondre à sa place
 demarrer() {
   local attendue reponse
-  attendue=$("$1/tessera" version)
+  attendue=$(en_utilisateur "$1/tessera" version)
   systemctl restart tessera || return 1
   for _ in $(seq 1 "$essais"); do
     reponse=$(curl --silent --fail --max-time 2 "$adresse/health" || true)
@@ -42,14 +49,14 @@ demarrer() {
 
 copier_base() {
   [ -f "$donnees/comptes.db" ] || return 0
-  if [ "$(id -u)" -eq 0 ]; then
-    runuser -u "$utilisateur" -- "$racine/outils/copier-base.sh" "$donnees"
-  else
-    "$racine/outils/copier-base.sh" "$donnees"
-  fi
+  en_utilisateur "$racine/outils/copier-base.sh" "$donnees"
 }
 
-if [ "${1:-}" = "--retour" ]; then
+archive="${1:-}"
+[ ! -f "$archive" ] || archive=$(realpath "$archive")
+cd /          # l'utilisateur du service ne peut pas lire le dossier de départ, et « find » échouerait
+
+if [ "$archive" = "--retour" ]; then
   cible=$(lire "$precedente")
   [ -n "$cible" ] && [ -x "$cible/tessera" ] || echec "Aucune version précédente : rien n'a été changé."
   quittee=$(lire "$actuelle")
@@ -60,7 +67,6 @@ if [ "${1:-}" = "--retour" ]; then
   exit 0
 fi
 
-archive="${1:-}"
 [ -f "$archive" ] || echec "Usage : installer.sh <archive.tar.gz> | --retour"
 
 # Tout est contrôlé avant de toucher à quoi que ce soit
@@ -72,11 +78,12 @@ command -v sqlite3 >/dev/null || echec "sqlite3 manque. Rien n'a été changé."
 mkdir -p "$versions"
 nouvelle="$versions/$(date -u +%Y%m%dT%H%M%SZ)-$$"
 mkdir "$nouvelle"
-if ! tar -xzf "$archive" -C "$nouvelle" --no-same-owner || ! "$nouvelle/tessera" version >/dev/null; then
+if ! tar -xzf "$archive" -C "$nouvelle" --no-same-owner --no-same-permissions \
+  || ! chmod -R u-s,g-s,a+rX,go-w "$nouvelle" \
+  || ! en_utilisateur "$nouvelle/tessera" version >/dev/null; then
   rm -rf "$nouvelle"
   echec "Archive illisible ou programme inutilisable. Rien n'a été changé."
 fi
-chmod -R a+rX,go-w "$nouvelle"
 
 if ! copier_base; then
   rm -rf "$nouvelle"

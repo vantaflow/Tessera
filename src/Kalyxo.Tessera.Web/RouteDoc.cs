@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace Kalyxo.Tessera.Web;
@@ -64,6 +65,19 @@ public static class RouteDocs
                 return Task.CompletedTask;
             });
         });
+    }
+
+    /// <summary>
+    /// Sert le document OpenAPI, écrit une seule fois : MapOpenApi le referait à chaque appel, sur une adresse ouverte à tous.
+    /// </summary>
+    public static void MapOpenApiDocument(this WebApplication app)
+    {
+        var document = new Lazy<Task<string>>(async () =>
+        {
+            var provider = app.Services.GetRequiredKeyedService<IOpenApiDocumentProvider>("v1");
+            return await (await provider.GetOpenApiDocumentAsync()).SerializeAsJsonAsync(OpenApiSpecVersion.OpenApi3_1);
+        });
+        app.MapGet("/openapi/v1.json", async () => Results.Content(await document.Value, "application/json; charset=utf-8")).ExcludeFromDescription();
     }
 
     /// <summary>Routes documentées, dans l'ordre où elles sont déclarées.</summary>

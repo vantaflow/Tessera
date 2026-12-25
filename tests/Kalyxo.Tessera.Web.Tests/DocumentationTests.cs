@@ -98,4 +98,15 @@ public class DocumentationTests
         Assert.Equal(NombreDeRoutes, ancres.Distinct().Count());
         Assert.All(ancres, ancre => Assert.Contains("id=\"" + ancre + "\"", page));
     }
+
+    [Fact]
+    public async Task Le_document_OpenAPI_est_le_seul_servi_et_ne_change_pas_d_un_appel_a_l_autre()
+    {
+        await using var serveur = await TestServer.StartAsync();
+
+        var premier = await serveur.Client.GetAsync("/openapi/v1.json");
+        Assert.Equal("application/json", premier.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(await premier.Content.ReadAsStringAsync(), await serveur.Client.GetStringAsync("/openapi/v1.json?x=1"));
+        Assert.Equal(HttpStatusCode.NotFound, (await serveur.Client.GetAsync("/openapi/v2.json")).StatusCode);
+    }
 }

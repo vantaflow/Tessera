@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Joue de vrais déploiements avec le service publié, dans un dossier jetable. systemctl est remplacé par une doublure
 # qui lance et arrête vraiment le programme pointé par « current ».
-# Usage : essayer-deploiement.sh <dossier publié>
+# Lancé par sudo, il joue le cas du serveur : installation sous root, service sous un autre utilisateur.
+# Usage : [sudo] essayer-deploiement.sh <dossier publié>
 set -euo pipefail
 
 publie=$(cd "${1:?dossier publié manquant}" && pwd)
@@ -15,22 +16,38 @@ trap 'arreter; rm -rf "$essai"' EXIT
 mkdir -p "$TESSERA_DATA" "$TESSERA_RACINE/outils" "$essai/bin" "$essai/bonne" "$essai/mauvaise"
 cp "$depot/deploy/copier-base.sh" "$depot/deploy/installer.sh" "$TESSERA_RACINE/outils/"
 chmod +x "$TESSERA_RACINE"/outils/*.sh
+export TESSERA_UTILISATEUR="${SUDO_USER:-}"
+if [ "$(id -u)" -eq 0 ]; then
+  [ -n "$TESSERA_UTILISATEUR" ] || { echo "Sous root, passer par sudo." >&2; exit 1; }
+  chmod 755 "$essai"
+  chown "$TESSERA_UTILISATEUR" "$TESSERA_DATA"
+fi
+cat > "$essai/bin/comme" <<'FIN'
+#!/usr/bin/env bash
+# Lance une commande sous l'utilisateur du service, sans processus intermédiaire
+if [ "$(id -u)" -eq 0 ]; then
+  exec setpriv --reuid "$TESSERA_UTILISATEUR" --regid "$(id -g "$TESSERA_UTILISATEUR")" --clear-groups "$@"
+fi
+exec "$@"
+FIN
 cat > "$essai/bin/systemctl" <<'FIN'
 #!/usr/bin/env bash
 [ -f "$PID" ] && { kill "$(cat "$PID")" 2>/dev/null; rm -f "$PID"; sleep 0.5; }
 [ "$1" = "restart" ] || exit 0
-"$TESSERA_RACINE/current/tessera" >/dev/null 2>&1 &
+comme "$TESSERA_RACINE/current/tessera" >/dev/null 2>&1 &
 echo $! > "$PID"
 FIN
 cat > "$essai/mauvaise/tessera" <<'FIN'
 #!/usr/bin/env bash
-[ "${1:-}" = "version" ] && { echo "9.9.9"; exit 0; }
+[ "${1:-}" = "version" ] && { id -u > "$TESSERA_DATA/lance-par"; echo "9.9.9"; exit 0; }
 exit 1
 FIN
-chmod +x "$essai/bin/systemctl" "$essai/mauvaise/tessera"
+chmod +x "$essai"/bin/* "$essai/mauvaise/tessera"
 export PATH="$essai/bin:$PATH"
 
-tar -czf "$essai/bonne.tar.gz" -C "$publie" .
+cp -R "$publie/." "$essai/bonne/"
+chmod u+s "$essai/bonne/tessera"          # droit dangereux que l'installation doit retirer
+tar -czf "$essai/bonne.tar.gz" -C "$essai/bonne" .
 tar -czf "$essai/mauvaise.tar.gz" -C "$essai/mauvaise" .
 echo "rien" > "$essai/abimee.tar.gz"
 installer="$TESSERA_RACINE/outils/installer.sh"
@@ -47,8 +64,10 @@ verifier "il n'en reste rien" test ! -e "$TESSERA_RACINE/current"
 
 bash "$installer" "$essai/bonne.tar.gz"
 verifier "la première version répond" repond
+verifier "aucun fichier ne garde le droit setuid" test -z "$(find "$TESSERA_RACINE/releases" -perm -4000)"
+verifier "le programme livré n'est pas lancé sous root" test "$(cat "$TESSERA_DATA/lance-par")" != 0
 premiere=$(en_service)
-"$TESSERA_RACINE/current/tessera" keys create essai >/dev/null 2>&1
+comme "$TESSERA_RACINE/current/tessera" keys create essai >/dev/null 2>&1
 
 verifier "un fuseau manquant arrête tout" env TESSERA_FUSEAUX="$essai" bash -c '! bash "$0" "$1" 2>/dev/null' "$installer" "$essai/bonne.tar.gz"
 verifier "une archive abîmée est refusée" refuse "$essai/abimee.tar.gz"
@@ -68,16 +87,16 @@ verifier "le retour rend la première" test "$(en_service)" = "$premiere"
 verifier "elle répond après le retour" repond
 
 # Copies pendant des écritures, puis restauration réelle
-for i in $(seq 1 20); do "$TESSERA_RACINE/current/tessera" keys create "cle $i" >/dev/null 2>&1; done &
+for i in $(seq 1 20); do comme "$TESSERA_RACINE/current/tessera" keys create "cle $i" >/dev/null 2>&1; done &
 ecritures=$!
-for _ in $(seq 1 16); do bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA" >/dev/null; done
+for _ in $(seq 1 16); do comme bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA" >/dev/null; done
 wait "$ecritures"
-copie=$(bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA")
+copie=$(comme bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA")
 verifier "14 copies au plus" test "$(find "$TESSERA_DATA/copies" -name '*.db' | wc -l | tr -d ' ')" = 14
 verifier "aucune copie partielle" test -z "$(find "$TESSERA_DATA/copies" -name '*.partiel')"
 arreter; sleep 0.5
 rm -f "$TESSERA_DATA"/comptes.db*
-cp "$copie" "$TESSERA_DATA/comptes.db"
-verifier "la copie restaurée est saine" test "$(sqlite3 "$TESSERA_DATA/comptes.db" 'PRAGMA integrity_check;')" = ok
-verifier "elle contient les 21 clés" test "$("$TESSERA_RACINE/current/tessera" keys list | wc -l | tr -d ' ')" = 21
+comme cp "$copie" "$TESSERA_DATA/comptes.db"
+verifier "la copie restaurée est saine" test "$(comme sqlite3 "$TESSERA_DATA/comptes.db" 'PRAGMA integrity_check;')" = ok
+verifier "elle contient les 21 clés" test "$(comme "$TESSERA_RACINE/current/tessera" keys list | wc -l | tr -d ' ')" = 21
 echo "Déploiement, retour et restauration : tout est passé."
