@@ -67,8 +67,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             var salt = GenerateRandomBytes(32);
 
             // Generate hash
-            using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, iterations, HashAlgorithmName.SHA256);
-            var hash = pbkdf2.GetBytes(32);
+            var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
 
             // Combine salt and hash
             var hashBytes = new byte[salt.Length + hash.Length];
@@ -95,8 +94,7 @@ namespace Kalyxo.Tessera.Core.Utilities
                 Array.Copy(hashBytes, 0, salt, 0, 32);
 
                 // Generate hash with same salt
-                using var pbkdf2 = new Rfc2898DeriveBytes(password, salt, iterations, HashAlgorithmName.SHA256);
-                var hash = pbkdf2.GetBytes(32);
+                var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
 
                 // Compare hashes
                 for (var i = 0; i < 32; i++)
