@@ -1,6 +1,6 @@
-# Contributing to KBA.CoreUtilities
+# Contributing to Tessera
 
-First off, thank you for considering contributing to KBA.CoreUtilities! 🎉
+First off, thank you for considering contributing to Tessera! 🎉
 
 ## Code of Conduct
 
@@ -50,8 +50,8 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 1. Fork the repository
 2. Clone your fork:
    ```bash
-   git clone https://github.com/YOUR_USERNAME/KBACoreUtilities.git
-   cd KBACoreUtilities
+   git clone https://github.com/YOUR_USERNAME/Tessera.git
+   cd Tessera
    ```
 
 3. Create a branch:
@@ -83,9 +83,6 @@ dotnet build
 
 # Run tests
 dotnet test
-
-# Create NuGet package
-dotnet pack -c Release
 ```
 
 ## Coding Style
@@ -102,7 +99,7 @@ dotnet pack -c Release
 ### Example
 
 ```csharp
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// Utilities for string manipulation and validation
@@ -207,14 +204,6 @@ Add credit card validation utility
 Fixes #123
 ```
 
-## Release Process
-
-1. Update version in `.csproj` file
-2. Update `CHANGELOG.md`
-3. Create a git tag: `git tag -a v1.3.1 -m "Release v1.3.1"`
-4. Push tag: `git push origin v1.3.1`
-5. GitHub Actions will automatically build and publish to NuGet
-
 ## Module Structure
 
 When adding a new utility module:
@@ -230,7 +219,7 @@ When adding a new utility module:
 ```csharp
 using System;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// Utilities for [description]
@@ -267,7 +256,7 @@ When adding extension methods:
 ```csharp
 using System;
 
-namespace KBA.CoreUtilities.Extensions
+namespace Kalyxo.Tessera.Core.Extensions
 {
     /// <summary>
     /// Extension methods for [type]
@@ -311,4 +300,4 @@ Contributors will be recognized in:
 - GitHub: [@vantaflow](https://github.com/vantaflow)
 - GitHub: [vantaflow](https://github.com/vantaflow)
 
-Thank you for contributing to KBA.CoreUtilities! 🚀
+Thank you for contributing to Tessera! 🚀

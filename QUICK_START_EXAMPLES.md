@@ -1,4 +1,4 @@
-# 🚀 Quick Start Examples - KBA.CoreUtilities
+# 🚀 Quick Start Examples - Tessera
 
 This guide provides ready-to-use code snippets for common use cases.
 
@@ -22,7 +22,7 @@ This guide provides ready-to-use code snippets for common use cases.
 Generate a QR code for mobile money payment in Senegal.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 using System.IO;
 
 // Create EMV payment data for mobile money
@@ -68,7 +68,7 @@ QR Code saved to payment_qr.png
 Validate and format phone numbers from multiple countries.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 var phoneNumbers = new[]
 {
@@ -113,7 +113,7 @@ UAE             +971501234567        ✅       +971 50 123 4567          +971501
 Generate payment QR codes for different countries.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 var payments = new[]
 {
@@ -158,7 +158,7 @@ foreach (var (merchant, city, amount, country, currency) in payments)
 Generate reports with business day calculations.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 // Get common date ranges
 var ranges = new[]
@@ -206,7 +206,7 @@ Console.WriteLine($"   Deadline: {deadline:yyyy-MM-dd} ({DateTimeUtils.ToRelativ
 Consume an API with automatic retry on failure.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 public class User
 {
@@ -268,7 +268,7 @@ Console.WriteLine($"✅ User created with ID: {response.Id}");
 Process data through multiple serialization formats.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 public class Transaction
 {
@@ -338,7 +338,7 @@ Console.WriteLine($"   JSON Equality: {(areEqual ? "✅" : "❌")}");
 Display comprehensive country information.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 var countries = new[] { "SN", "FR", "NG", "US", "MA", "AE", "BR", "CN" };
 
@@ -390,7 +390,7 @@ Console.WriteLine($"  Anglophone countries: {countries.Count(c => CountryUtils.I
 Read and parse EMV QR codes.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 // Generate a test QR code
 var payment = EmvPaymentData.CreateDefault("Test Merchant", "Dakar", 5000m);
@@ -435,7 +435,7 @@ else
 Calculate business days for project planning.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 Console.WriteLine("📅 Business Days Calculator\n");
 
@@ -481,7 +481,7 @@ foreach (var day in businessDays)
 Batch process and serialize multiple objects.
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 public class Product
 {
@@ -531,7 +531,7 @@ foreach (var product in products)
 Here's a complete example combining multiple utilities:
 
 ```csharp
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 public class PaymentProcessor
 {
@@ -630,7 +630,6 @@ await processor.ProcessInternationalPayment(
 
 - **Full Documentation**: See [README.md](README.md)
 - **API Reference**: Check XML documentation in your IDE
-- **Publishing Guide**: See [NUGET_PUBLICATION_GUIDE.md](NUGET_PUBLICATION_GUIDE.md)
 - **Changelog**: See [CHANGELOG.md](CHANGELOG.md)
 
 ---
