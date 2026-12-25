@@ -42,7 +42,7 @@ namespace KBA.CoreUtilities.Utilities
             { "ER", new CountryInfo("ER", "ERI", "Érythrée", "291", "ERN", "Asmara", "ti") },
             { "SO", new CountryInfo("SO", "SOM", "Somalie", "252", "SOS", "Mogadiscio", "so") },
             { "LR", new CountryInfo("LR", "LBR", "Libéria", "231", "LRD", "Monrovia", "en") },
-            { "SL", new CountryInfo("SL", "SLE", "Sierra Leone", "232", "SLL", "Freetown", "en") },
+            { "SL", new CountryInfo("SL", "SLE", "Sierra Leone", "232", "SLE", "Freetown", "en") },
             { "GM", new CountryInfo("GM", "GMB", "Gambie", "220", "GMD", "Banjul", "en") },
             { "GW", new CountryInfo("GW", "GNB", "Guinée-Bissau", "245", "XOF", "Bissau", "pt") },
             { "CV", new CountryInfo("CV", "CPV", "Cap-Vert", "238", "CVE", "Praia", "pt") },
@@ -53,7 +53,7 @@ namespace KBA.CoreUtilities.Utilities
             { "MG", new CountryInfo("MG", "MDG", "Madagascar", "261", "MGA", "Antananarivo", "mg") },
             { "MW", new CountryInfo("MW", "MWI", "Malawi", "265", "MWK", "Lilongwe", "en") },
             { "ZM", new CountryInfo("ZM", "ZMB", "Zambie", "260", "ZMW", "Lusaka", "en") },
-            { "ZW", new CountryInfo("ZW", "ZWE", "Zimbabwe", "263", "ZWL", "Harare", "en") },
+            { "ZW", new CountryInfo("ZW", "ZWE", "Zimbabwe", "263", "ZWG", "Harare", "en") },
             { "BW", new CountryInfo("BW", "BWA", "Botswana", "267", "BWP", "Gaborone", "en") },
             { "NA", new CountryInfo("NA", "NAM", "Namibie", "264", "NAD", "Windhoek", "en") },
             { "SZ", new CountryInfo("SZ", "SWZ", "Eswatini", "268", "SZL", "Mbabane", "en") },
@@ -90,8 +90,8 @@ namespace KBA.CoreUtilities.Utilities
             { "SK", new CountryInfo("SK", "SVK", "Slovaquie", "421", "EUR", "Bratislava", "sk") },
             { "HU", new CountryInfo("HU", "HUN", "Hongrie", "36", "HUF", "Budapest", "hu") },
             { "RO", new CountryInfo("RO", "ROU", "Roumanie", "40", "RON", "Bucarest", "ro") },
-            { "BG", new CountryInfo("BG", "BGR", "Bulgarie", "359", "BGN", "Sofia", "bg") },
-            { "HR", new CountryInfo("HR", "HRV", "Croatie", "385", "HRK", "Zagreb", "hr") },
+            { "BG", new CountryInfo("BG", "BGR", "Bulgarie", "359", "EUR", "Sofia", "bg") },
+            { "HR", new CountryInfo("HR", "HRV", "Croatie", "385", "EUR", "Zagreb", "hr") },
             { "SI", new CountryInfo("SI", "SVN", "Slovénie", "386", "EUR", "Ljubljana", "sl") },
             { "EE", new CountryInfo("EE", "EST", "Estonie", "372", "EUR", "Tallinn", "et") },
             { "LV", new CountryInfo("LV", "LVA", "Lettonie", "371", "EUR", "Riga", "lv") },
@@ -110,6 +110,11 @@ namespace KBA.CoreUtilities.Utilities
             { "LI", new CountryInfo("LI", "LIE", "Liechtenstein", "423", "CHF", "Vaduz", "de") },
             { "VA", new CountryInfo("VA", "VAT", "Vatican", "379", "EUR", "Vatican", "la") },
             { "SM", new CountryInfo("SM", "SMR", "Saint-Marin", "378", "EUR", "Saint-Marin", "it") },
+            { "RU", new CountryInfo("RU", "RUS", "Russie", "7", "RUB", "Moscou", "ru") },
+            { "UA", new CountryInfo("UA", "UKR", "Ukraine", "380", "UAH", "Kiev", "uk") },
+            { "BY", new CountryInfo("BY", "BLR", "Bélarus", "375", "BYN", "Minsk", "be") },
+            { "MD", new CountryInfo("MD", "MDA", "Moldavie", "373", "MDL", "Chisinau", "ro") },
+            { "XK", new CountryInfo("XK", "XKX", "Kosovo", "383", "EUR", "Pristina", "sq") },
             
             // Amérique complète
             { "US", new CountryInfo("US", "USA", "États-Unis", "1", "USD", "Washington", "en") },
@@ -143,6 +148,13 @@ namespace KBA.CoreUtilities.Utilities
             { "BS", new CountryInfo("BS", "BHS", "Bahamas", "1", "BSD", "Nassau", "en") },
             { "BZ", new CountryInfo("BZ", "BLZ", "Belize", "501", "BZD", "Belmopan", "en") },
             { "GL", new CountryInfo("GL", "GRL", "Groenland", "299", "DKK", "Nuuk", "kl") },
+            { "AG", new CountryInfo("AG", "ATG", "Antigua-et-Barbuda", "1", "XCD", "Saint John's", "en") },
+            { "DM", new CountryInfo("DM", "DMA", "Dominique", "1", "XCD", "Roseau", "en") },
+            { "GD", new CountryInfo("GD", "GRD", "Grenade", "1", "XCD", "Saint-Georges", "en") },
+            { "KN", new CountryInfo("KN", "KNA", "Saint-Christophe-et-Niévès", "1", "XCD", "Basseterre", "en") },
+            { "LC", new CountryInfo("LC", "LCA", "Sainte-Lucie", "1", "XCD", "Castries", "en") },
+            { "VC", new CountryInfo("VC", "VCT", "Saint-Vincent-et-les-Grenadines", "1", "XCD", "Kingstown", "en") },
+            { "PR", new CountryInfo("PR", "PRI", "Porto Rico", "1", "USD", "San Juan", "es") },
             
             // Asie complète
             { "CN", new CountryInfo("CN", "CHN", "Chine", "86", "CNY", "Pékin", "zh") },
@@ -183,6 +195,10 @@ namespace KBA.CoreUtilities.Utilities
             { "AZ", new CountryInfo("AZ", "AZE", "Azerbaïdjan", "994", "AZN", "Bakou", "az") },
             { "GE", new CountryInfo("GE", "GEO", "Géorgie", "995", "GEL", "Tbilissi", "ka") },
             { "AM", new CountryInfo("AM", "ARM", "Arménie", "374", "AMD", "Erevan", "hy") },
+            { "TL", new CountryInfo("TL", "TLS", "Timor oriental", "670", "USD", "Dili", "pt") },
+            { "HK", new CountryInfo("HK", "HKG", "Hong Kong", "852", "HKD", "Hong Kong", "zh") },
+            { "MO", new CountryInfo("MO", "MAC", "Macao", "853", "MOP", "Macao", "zh") },
+            { "TW", new CountryInfo("TW", "TWN", "Taïwan", "886", "TWD", "Taipei", "zh") },
             
             // Moyen-Orient complet
             { "SA", new CountryInfo("SA", "SAU", "Arabie Saoudite", "966", "SAR", "Riyad", "ar") },
@@ -192,6 +208,7 @@ namespace KBA.CoreUtilities.Utilities
             { "BH", new CountryInfo("BH", "BHR", "Bahreïn", "973", "BHD", "Manama", "ar") },
             { "OM", new CountryInfo("OM", "OMN", "Oman", "968", "OMR", "Mascate", "ar") },
             { "YE", new CountryInfo("YE", "YEM", "Yémen", "967", "YER", "Sanaa", "ar") },
+            { "TR", new CountryInfo("TR", "TUR", "Turquie", "90", "TRY", "Ankara", "tr") },
             
             // Océanie complète
             { "AU", new CountryInfo("AU", "AUS", "Australie", "61", "AUD", "Canberra", "en") },
@@ -202,8 +219,8 @@ namespace KBA.CoreUtilities.Utilities
             { "WS", new CountryInfo("WS", "WSM", "Samoa", "685", "WST", "Apia", "en") },
             { "TO", new CountryInfo("TO", "TON", "Tonga", "676", "TOP", "Nuku'alofa", "en") },
             { "SB", new CountryInfo("SB", "SLB", "Îles Salomon", "677", "SBD", "Honiara", "en") },
-            { "KI", new CountryInfo("KI", "KIR", "Kiribati", "686", "KID", "Tarawa", "en") },
-            { "TV", new CountryInfo("TV", "TUV", "Tuvalu", "688", "TVD", "Funafuti", "en") },
+            { "KI", new CountryInfo("KI", "KIR", "Kiribati", "686", "AUD", "Tarawa", "en") },
+            { "TV", new CountryInfo("TV", "TUV", "Tuvalu", "688", "AUD", "Funafuti", "en") },
             { "NR", new CountryInfo("NR", "NRU", "Nauru", "674", "AUD", "Yaren", "en") },
             { "PW", new CountryInfo("PW", "PLW", "Palaos", "680", "USD", "Ngerulmud", "en") },
             { "FM", new CountryInfo("FM", "FSM", "États Fédérés de Micronésie", "691", "USD", "Palikir", "en") },
@@ -447,10 +464,10 @@ namespace KBA.CoreUtilities.Utilities
                 "MA" or "DZ" or "TN" => "Maghreb",
                 
                 // Afrique du Nord
-                "EG" or "LY" => "Afrique du Nord",
+                "EG" or "LY" or "SD" => "Afrique du Nord",
                 
                 // Afrique de l'Est
-                "KE" or "UG" or "TZ" or "RW" or "BI" or "ET" or "SO" or "DJ" or "ER" => "Afrique de l'Est",
+                "KE" or "UG" or "TZ" or "RW" or "BI" or "ET" or "SO" or "DJ" or "ER" or "SS" => "Afrique de l'Est",
                 
                 // Afrique Australe
                 "ZA" or "ZW" or "ZM" or "MW" or "BW" or "NA" or "SZ" or "LS" => "Afrique Australe",
@@ -465,20 +482,40 @@ namespace KBA.CoreUtilities.Utilities
                 "MU" or "SC" or "KM" or "MG" => "Océan Indien",
                 
                 // Europe
-                "FR" or "BE" or "CH" or "DE" or "IT" or "ES" or "PT" or "NL" or "LU" or "GB" or "IE" => "Europe",
-                
+                "FR" or "BE" or "CH" or "DE" or "IT" or "ES" or "PT" or "NL" or "LU" or "GB" or "IE" or
+                "AT" or "SE" or "NO" or "DK" or "FI" or "PL" or "CZ" or "SK" or "HU" or "RO" or "BG" or
+                "HR" or "SI" or "EE" or "LV" or "LT" or "GR" or "CY" or "MT" or "IS" or "AL" or "MK" or
+                "ME" or "RS" or "BA" or "AD" or "MC" or "LI" or "VA" or "SM" or "RU" or "UA" or "BY" or
+                "MD" or "XK" => "Europe",
+
                 // Amérique du Nord
-                "US" or "CA" or "MX" => "Amérique du Nord",
-                
+                "US" or "CA" or "MX" or "GL" => "Amérique du Nord",
+
                 // Amérique du Sud
-                "BR" or "AR" => "Amérique du Sud",
-                
+                "BR" or "AR" or "CL" or "CO" or "PE" or "VE" or "EC" or "BO" or "PY" or "UY" or "GY" or
+                "SR" or "GF" => "Amérique du Sud",
+
+                // Amérique centrale et Caraïbes
+                "CR" or "PA" or "GT" or "SV" or "HN" or "NI" or "BZ" or "CU" or "JM" or "HT" or "DO" or
+                "BB" or "TT" or "BS" or "VI" or "AG" or "DM" or "GD" or "KN" or "LC" or "VC" or "PR" => "Amérique centrale et Caraïbes",
+
                 // Asie
-                "CN" or "JP" or "IN" or "KR" => "Asie",
-                
+                "CN" or "JP" or "IN" or "KR" or "KP" or "TH" or "VN" or "PH" or "MY" or "SG" or "ID" or
+                "BN" or "KH" or "LA" or "MM" or "BD" or "LK" or "MV" or "NP" or "BT" or "PK" or "AF" or
+                "MN" or "AZ" or "GE" or "AM" or "TL" or "HK" or "MO" or "TW" => "Asie",
+
+                // Asie centrale
+                "KZ" or "KG" or "UZ" or "TM" or "TJ" => "Asie centrale",
+
                 // Moyen-Orient
-                "SA" or "AE" or "TR" => "Moyen-Orient",
-                
+                "SA" or "AE" or "TR" or "IR" or "IQ" or "SY" or "LB" or "JO" or "PS" or "IL" or "QA" or
+                "KW" or "BH" or "OM" or "YE" => "Moyen-Orient",
+
+                // Océanie
+                "AU" or "NZ" or "FJ" or "PG" or "VU" or "WS" or "TO" or "SB" or "KI" or "TV" or "NR" or
+                "PW" or "FM" or "MH" or "NC" or "PF" or "AS" or "GU" or "MP" or "CK" or "NU" or "TK" or
+                "WF" or "PN" => "Océanie",
+
                 _ => "Autre"
             };
         }
@@ -509,15 +546,15 @@ namespace KBA.CoreUtilities.Utilities
                    region.Equals("Afrique Centrale", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static readonly string[] AfricanRegions =
+        {
+            "UEMOA", "CEMAC", "Maghreb", "Afrique du Nord", "Afrique de l'Est", "Afrique Australe",
+            "Afrique Centrale", "Afrique de l'Ouest", "Océan Indien"
+        };
+
         public static bool IsInAfrica(string iso2Code)
         {
-            var region = GetRegion(iso2Code);
-            return !region.Equals("Europe") && 
-                   !region.Equals("Amérique du Nord") && 
-                   !region.Equals("Amérique du Sud") && 
-                   !region.Equals("Asie") && 
-                   !region.Equals("Moyen-Orient") &&
-                   !region.Equals("Autre");
+            return AfricanRegions.Contains(GetRegion(iso2Code));
         }
 
         public static bool IsFrancophone(string iso2Code)
