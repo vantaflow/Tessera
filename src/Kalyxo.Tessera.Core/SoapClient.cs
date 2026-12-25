@@ -17,6 +17,7 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class SoapClient : IDisposable
     {
+        /// <summary>HTTP client used to send the requests. It is created and disposed by this instance.</summary>
         public readonly HttpClient _httpClient;
         private readonly string _endpointUrl;
         private readonly string _soapAction;
@@ -111,6 +112,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             return SerializationUtils.FromXml<T>(responseElement.ToString());
         }
 
+        /// <summary>Releases the HTTP client.</summary>
         public void Dispose()
         {
             _httpClient?.Dispose();
@@ -260,9 +262,13 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class ServiceEndpoint
     {
+        /// <summary>Name of the endpoint.</summary>
         public string Name { get; set; }
+        /// <summary>Address of the service.</summary>
         public string Url { get; set; }
+        /// <summary>Name of the SOAP binding used by the endpoint.</summary>
         public string Binding { get; set; }
+        /// <summary>Name of the WSDL port.</summary>
         public string Port { get; set; }
     }
 
@@ -387,9 +393,13 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class SoapFault
     {
+        /// <summary>Fault code returned by the service (for instance <c>soap:Server</c>).</summary>
         public string FaultCode { get; set; }
+        /// <summary>Human-readable description of the fault.</summary>
         public string FaultString { get; set; }
+        /// <summary>Address of the node that raised the fault, when the service gives one.</summary>
         public string FaultActor { get; set; }
+        /// <summary>Application-specific detail of the fault, as raw text.</summary>
         public string Detail { get; set; }
     }
 }

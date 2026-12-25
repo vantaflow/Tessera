@@ -383,8 +383,11 @@ namespace Kalyxo.Tessera.Core.Utilities
     /// </summary>
     public class RouteEndpoint
     {
+        /// <summary>HTTP method of the route (GET, POST, PUT, DELETE…).</summary>
         public string Method { get; set; }
+        /// <summary>Route pattern.</summary>
         public string Pattern { get; set; }
+        /// <summary>Handler called for a request that matches the route.</summary>
         public Func<HttpContext, Task> Handler { get; set; }
     }
 

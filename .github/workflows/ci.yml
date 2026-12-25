@@ -37,3 +37,13 @@ jobs:
 
       - name: Seuil de tests exécutés
         run: bash .github/scripts/verifier-seuil-tests.sh TestResults "$SEUIL_TESTS"
+
+      # Le site de référence est généré depuis le code ; --strict échoue si un membre public n'a pas de description.
+      - name: Site de référence
+        run: dotnet run --project tools/Kalyxo.Tessera.DocGen --configuration Release --no-build -- site --strict
+
+      - name: Publier le site de référence en artefact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: reference-site
+          path: site/
