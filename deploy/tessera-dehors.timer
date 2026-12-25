@@ -1,0 +1,10 @@
+# /etc/systemd/system/tessera-dehors.timer
+[Unit]
+Description=Tessera - copie de la base hors du serveur
+
+[Timer]
+OnCalendar=*-*-* 03:50:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

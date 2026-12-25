@@ -59,6 +59,7 @@ jobs:
           sudo apt-get install --yes --quiet sqlite3 tzdata-legacy
           sudo bash .github/scripts/essayer-deploiement.sh publication
           bash .github/scripts/essayer-deployer.sh
+          bash .github/scripts/essayer-surveillance.sh
 
       - name: Archive
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -1,0 +1,10 @@
+# /etc/systemd/system/tessera-veille.timer
+[Unit]
+Description=Tessera - surveillance de l'adresse publique
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target

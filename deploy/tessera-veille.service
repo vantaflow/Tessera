@@ -1,0 +1,13 @@
+# /etc/systemd/system/tessera-veille.service
+# TESSERA_ALERTE se règle par serveur : voir README.md
+[Unit]
+Description=Tessera - surveillance de l'adresse publique
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tessera/outils/surveiller.sh https://api.kalyxo.cc/health
+StateDirectory=tessera-veille
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

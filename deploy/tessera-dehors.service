@@ -1,0 +1,13 @@
+# /etc/systemd/system/tessera-dehors.service
+# TESSERA_DEHORS et OnFailure se règlent par serveur : voir README.md
+[Unit]
+Description=Tessera - copie de la base hors du serveur
+After=network-online.target tessera-copie.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tessera/outils/copier-dehors.sh /var/lib/tessera
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=15min
