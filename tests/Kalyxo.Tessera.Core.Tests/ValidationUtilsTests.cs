@@ -135,4 +135,25 @@ public class ValidationUtilsTests
         Assert.False(ValidationUtils.IsValidCreditCard("４５３２０１５１１２８３０３６６"));
         Assert.False(ValidationUtils.IsValidCreditCard("٤٥٣٢٠١٥١١٢٨٣٠٣٦٦"));
     }
+
+    [Theory]
+    [InlineData("4532 0151 1283 0366")]
+    [InlineData("4532-0151-1283-0366")]
+    [InlineData("4111111111119")]              // 13 chiffres, le minimum
+    [InlineData("4111111111111111110")]        // 19 chiffres, le maximum
+    public void IsValidCreditCard_accepte_les_separateurs_et_les_longueurs_limites(string numero)
+    {
+        Assert.True(ValidationUtils.IsValidCreditCard(numero));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("411111111117")]               // clé juste, 12 chiffres
+    [InlineData("41111111111111111115")]       // clé juste, 20 chiffres
+    [InlineData("453201511283036@")]           // « @ » vaudrait 16 dans le calcul de la clé
+    public void IsValidCreditCard_refuse_le_vide_les_longueurs_hors_limites_et_les_autres_caracteres(string numero)
+    {
+        Assert.False(ValidationUtils.IsValidCreditCard(numero));
+    }
 }

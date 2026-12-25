@@ -295,4 +295,21 @@ public class CountryUtilsReferenceTests
         Assert.Equal("Afrique Australe", CountryUtils.GetRegion("MZ"));
         Assert.False(CountryUtils.IsInCentralAfrica("MZ"));
     }
+
+    [Fact]
+    public void Chaque_pays_a_un_nom_une_capitale_un_indicatif_et_une_langue_bien_formes()
+    {
+        // Contrôle la forme de chaque donnée, pas son exactitude.
+        var ecarts = CountryUtils.GetAllCountries()
+            .Where(pays => string.IsNullOrWhiteSpace(pays.Name)
+                || string.IsNullOrWhiteSpace(pays.Capital)
+                || pays.PhoneCode.Length is < 1 or > 4
+                || !pays.PhoneCode.All(char.IsAsciiDigit)
+                || pays.LanguageCode.Length != 2
+                || !pays.LanguageCode.All(char.IsAsciiLetterLower))
+            .Select(pays => $"{pays.Iso2} [{pays.Name}] [{pays.Capital}] [{pays.PhoneCode}] [{pays.LanguageCode}]")
+            .ToList();
+
+        Assert.True(ecarts.Count == 0, string.Join(" ; ", ecarts));
+    }
 }

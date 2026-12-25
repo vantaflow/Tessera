@@ -105,4 +105,13 @@ public class CountryUtilsNameTests
     {
         Assert.Equal(iso2, CountryUtils.GetCountryByName(nom)?.Iso2);
     }
+
+    [Theory]
+    [InlineData("Gha", "GH")]        // début de « Ghana », avant le milieu de « Afghanistan »
+    [InlineData("Rus", "RU")]        // début de « Russie », avant la fin de « Bélarus »
+    [InlineData("Bissau", "GW")]     // aucun nom ne commence ainsi : le contenu suffit
+    public void GetCountryByName_prefere_le_debut_d_un_nom_puis_son_contenu(string texte, string iso2)
+    {
+        Assert.Equal(iso2, CountryUtils.GetCountryByName(texte)?.Iso2);
+    }
 }
