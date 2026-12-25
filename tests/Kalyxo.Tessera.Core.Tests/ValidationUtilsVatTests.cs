@@ -240,13 +240,19 @@ public class ValidationUtilsVatTests
     [InlineData("AT", "U1358562A")]
     [InlineData("BE", "2032013408")]           // clé juste, mais premier chiffre ni 0 ni 1
     [InlineData("BE", "020320134")]
-    [InlineData("CY", "ABCDEFGHX")]
+    [InlineData("CY", "1BCDEFGHX")]
     [InlineData("CY", "123456789X")]
     [InlineData("EE", "12345678A")]
     [InlineData("ES", "A2801586")]
     [InlineData("ES", "A2801X865")]
     [InlineData("ES", "T28015865")]            // T n'est pas une lettre de société
+    [InlineData("ES", "K123456XL")]            // personnes sans DNI : sept chiffres puis une lettre
+    [InlineData("ES", "K12345671")]
     [InlineData("IE", "638804V")]
+    [InlineData("IE", "AA23456B")]             // ancienne forme : un chiffre, une lettre, cinq chiffres, une lettre
+    [InlineData("IE", "1A2345XB")]
+    [InlineData("IE", "1A234567")]
+    [InlineData("IE", "1A23456BC")]
     [InlineData("IE", "63880X7V")]
     [InlineData("IE", "3668997O1")]            // la seconde lettre ne peut pas être un chiffre
     [InlineData("NL", "004495445A01")]

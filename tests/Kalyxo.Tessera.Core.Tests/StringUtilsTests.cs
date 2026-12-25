@@ -77,4 +77,32 @@ public class StringUtilsTests
         Assert.Equal("__", StringUtils.SanitizeForFileName("..", "."));
         Assert.Equal("___", StringUtils.SanitizeForFileName(".. ", "."));
     }
+
+    [Theory]
+    [InlineData(true, false, false, "0123456789")]
+    [InlineData(false, true, false, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")]
+    [InlineData(false, false, true, "!@#$%^&*()_+-=[]{}|;:,.<>?")]
+    public void GenerateRandomString_tire_exactement_dans_le_jeu_de_caracteres_demande(
+        bool chiffres, bool lettres, bool symboles, string attendus)
+    {
+        const int grandNombre = 20_000;
+
+        var texte = StringUtils.GenerateRandomString(grandNombre, chiffres, lettres, symboles);
+
+        Assert.Equal(grandNombre, texte.Length);
+        Assert.Equal(attendus.OrderBy(c => c), texte.Distinct().OrderBy(c => c));
+    }
+
+    [Fact]
+    public void GenerateRandomString_refuse_un_jeu_de_caracteres_vide()
+    {
+        Assert.Throws<ArgumentException>(() => StringUtils.GenerateRandomString(8, false, false, false));
+    }
+
+    [Fact]
+    public void SanitizeForFileName_garde_le_remplacement_demande_pour_un_nom_fait_de_points()
+    {
+        Assert.Equal("--", StringUtils.SanitizeForFileName("..", "-"));
+        Assert.Equal("__", StringUtils.SanitizeForFileName("..", " "));
+    }
 }
