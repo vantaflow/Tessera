@@ -60,7 +60,7 @@ public class SerializationUtilsTests
 
         Assert.NotNull(copie);
         Assert.NotSame(original, copie);
-        Assert.Equal("Test", copie!.Name);
+        Assert.Equal("Test", copie.Name);
         Assert.Equal(123, copie.Value);
     }
 

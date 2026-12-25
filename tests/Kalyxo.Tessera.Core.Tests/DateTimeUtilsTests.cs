@@ -31,15 +31,15 @@ public class DateTimeUtilsTests
     [Fact]
     public void AddBusinessDays_saute_le_week_end()
     {
-        var vendredi = new DateTime(2024, 10, 25);
+        var vendredi = new DateTime(2024, 10, 25, 0, 0, 0, DateTimeKind.Unspecified);
 
-        Assert.Equal(new DateTime(2024, 11, 1), DateTimeUtils.AddBusinessDays(vendredi, 5));
+        Assert.Equal(new DateTime(2024, 11, 1, 0, 0, 0, DateTimeKind.Unspecified), DateTimeUtils.AddBusinessDays(vendredi, 5));
     }
 
     [Fact]
     public void GetBusinessDaysDifference_compte_les_jours_ouvres()
     {
-        var lundi = new DateTime(2024, 10, 21);
+        var lundi = new DateTime(2024, 10, 21, 0, 0, 0, DateTimeKind.Unspecified);
 
         Assert.Equal(8, DateTimeUtils.GetBusinessDaysDifference(lundi, lundi.AddDays(10)));
     }
@@ -47,29 +47,29 @@ public class DateTimeUtilsTests
     [Fact]
     public void StartOfMonth_rend_le_premier_jour_a_minuit()
     {
-        Assert.Equal(new DateTime(2024, 10, 1), DateTimeUtils.StartOfMonth(new DateTime(2024, 10, 27, 9, 15, 0)));
+        Assert.Equal(new DateTime(2024, 10, 1, 0, 0, 0, DateTimeKind.Unspecified), DateTimeUtils.StartOfMonth(new DateTime(2024, 10, 27, 9, 15, 0, DateTimeKind.Unspecified)));
     }
 
     [Fact]
     public void EndOfMonth_rend_le_29_fevrier_en_annee_bissextile()
     {
-        var fin = DateTimeUtils.EndOfMonth(new DateTime(2024, 2, 15));
+        var fin = DateTimeUtils.EndOfMonth(new DateTime(2024, 2, 15, 0, 0, 0, DateTimeKind.Unspecified));
 
-        Assert.Equal(new DateTime(2024, 2, 29), fin.Date);
-        Assert.Equal(new DateTime(2024, 3, 1), fin.AddMilliseconds(1));
+        Assert.Equal(new DateTime(2024, 2, 29, 0, 0, 0, DateTimeKind.Unspecified), fin.Date);
+        Assert.Equal(new DateTime(2024, 3, 1, 0, 0, 0, DateTimeKind.Unspecified), fin.AddMilliseconds(1));
     }
 
     [Fact]
     public void IsWeekend_vrai_le_dimanche_faux_le_lundi()
     {
-        Assert.True(DateTimeUtils.IsWeekend(new DateTime(2024, 10, 27)));
-        Assert.False(DateTimeUtils.IsWeekend(new DateTime(2024, 10, 28)));
+        Assert.True(DateTimeUtils.IsWeekend(new DateTime(2024, 10, 27, 0, 0, 0, DateTimeKind.Unspecified)));
+        Assert.False(DateTimeUtils.IsWeekend(new DateTime(2024, 10, 28, 0, 0, 0, DateTimeKind.Unspecified)));
     }
 
     [Fact]
     public void GetAge_a_une_date_de_reference()
     {
-        Assert.Equal(34, DateTimeUtils.GetAge(new DateTime(1990, 1, 1), new DateTime(2024, 10, 27)));
+        Assert.Equal(34, DateTimeUtils.GetAge(new DateTime(1990, 1, 1, 0, 0, 0, DateTimeKind.Unspecified), new DateTime(2024, 10, 27, 0, 0, 0, DateTimeKind.Unspecified)));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class DateTimeUtilsTests
             (debut, fin) = DateTimeUtils.GetThisMonthRange();
         }
 
-        var premierJour = new DateTime(aujourdHui.Year, aujourdHui.Month, 1);
+        var premierJour = new DateTime(aujourdHui.Year, aujourdHui.Month, 1, 0, 0, 0, DateTimeKind.Unspecified);
         Assert.Equal(premierJour, debut);
         Assert.Equal(premierJour.AddMonths(1), fin.AddMilliseconds(1));
     }
