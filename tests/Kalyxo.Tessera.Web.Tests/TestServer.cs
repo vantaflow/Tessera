@@ -44,6 +44,31 @@ public sealed class TestServer : IAsyncDisposable
 
     public ApiKeys Keys => _app.Services.GetRequiredService<ApiKeys>();
 
+    /// <summary>
+    /// Contenu et droits de chaque fichier de données. Ceux que SQLite retire entre-temps (-wal, -shm) sont passés : il les
+    /// supprime dès que la dernière connexion se ferme.
+    /// </summary>
+    public IReadOnlyList<(string Name, string Content, UnixFileMode? Mode)> Files()
+    {
+        var files = new List<(string, string, UnixFileMode?)>();
+        foreach (var path in Directory.GetFiles(_directory))
+        {
+            try
+            {
+                using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream, System.Text.Encoding.Latin1);
+                files.Add((Path.GetFileName(path), reader.ReadToEnd(), OperatingSystem.IsWindows() ? null : File.GetUnixFileMode(stream.SafeFileHandle)));
+            }
+            catch (FileNotFoundException)
+            {
+                // Retiré par SQLite
+            }
+        }
+
+        Assert.Contains(files, file => file.Item1 == "comptes.db");
+        return files;
+    }
+
     /// <summary>Tout ce que le service a écrit dans ses journaux.</summary>
     public string Logs => string.Join('\n', _logs);
 

@@ -578,12 +578,7 @@ public class AccountTests
         Assert.Contains("Recevoir un lien", (await Lire(navigateur.GetAsync("/compte"))).Page);
         Assert.Empty(serveur.Keys.List());
         // Sans fermer la base ni vider son journal soi-même : c'est au service de le faire
-        foreach (var fichier in Directory.GetFiles(serveur.Options.DataDirectory).Where(fichier => !fichier.EndsWith("-shm", StringComparison.Ordinal)))
-        {
-            await using var flux = new FileStream(fichier, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var lecteur = new StreamReader(flux, Encoding.Latin1);
-            Assert.DoesNotContain(Awa, await lecteur.ReadToEndAsync());
-        }
+        Assert.All(serveur.Files(), fichier => Assert.DoesNotContain(Awa, fichier.Content));
 
         // Recréer son compte ne remet pas le compteur à zéro, et le numéro n'est pas repris
         var nouveau = serveur.Accounts.Create(Awa)!;
