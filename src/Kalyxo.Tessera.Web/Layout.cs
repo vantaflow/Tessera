@@ -20,6 +20,7 @@ public sealed record PageHead(bool French, Section Section, string Title, string
 /// </summary>
 public static class Layout
 {
+    public const string Brand = "https://kalyxo.cc/";
     public const string Site = "https://kalyxo.cc/tessera/";
     public const string Api = "https://api.kalyxo.cc";
     public const string Mail = "hello@kalyxo.cc";
@@ -71,7 +72,7 @@ public static class Layout
             .Append(Link(head.EnglishUrl, "EN", " lang=\"en\" aria-label=\"English\"" + (french ? "" : " aria-current=\"true\"")))
             .Append("</div></div></header>").Append(body).Append("<footer class=\"foot\"><div class=\"w\"><span>")
             .Append(french ? "Tessera, un service Kalyxo" : "Tessera, a Kalyxo service").Append("</span>")
-            .Append(Link("https://kalyxo.cc/", "kalyxo.cc")).Append(Link(menu[3].Url, french ? "État du service" : "Service status"))
+            .Append(Link(Brand, "kalyxo.cc")).Append(Link(menu[3].Url, french ? "État du service" : "Service status"))
             .Append(Link("mailto:" + Mail, Mail)).Append("</div></footer></body></html>");
         return html.ToString();
     }

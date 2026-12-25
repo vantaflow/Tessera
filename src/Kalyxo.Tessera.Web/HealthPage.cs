@@ -30,9 +30,9 @@ public static class HealthPage
         Row(rows, french ? "Vérifié" : "Checked", Date(DateTime.UtcNow, french, "HH:mm:ss"));
 
         var again = $"<a class=\"btn main\" href=\"/health?lang={(french ? "fr" : "en")}\">{(french ? "Vérifier de nouveau" : "Check again")}</a>";
-        var second = isHealthy
-            ? $"<p>{(french ? "Un programme reçoit la même réponse en JSON." : "A program gets the same answer in JSON.")}</p>"
-            : $"<a class=\"btn\" href=\"mailto:{Layout.Mail}\">{(french ? "Nous écrire" : "Write to us")}</a>";
+        var json = french ? "Un programme reçoit la même réponse en JSON." : "A program gets the same answer in JSON.";
+        var write = french ? "Nous écrire" : "Write to us";
+        var second = isHealthy ? $"<p>{json}</p>" : $"<a class=\"btn\" href=\"mailto:{Layout.Mail}\">{write}</a>";
         var body = Body(isHealthy, title, lead, $"<dl class=\"rows\">{rows}</dl><div class=\"actions\">{again}{second}</div>");
 
         context.Response.Headers.CacheControl = "no-store";

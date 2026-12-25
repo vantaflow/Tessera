@@ -131,7 +131,7 @@ string ReferencePage(bool french, string root)
 static string Search(bool french, string root)
 {
     return "<div class=\"find\"><label for=\"search\">" + (french ? "Chercher une classe ou une méthode" : "Search a class or a method")
-        + $"</label><input id=\"search\" type=\"search\" autocomplete=\"off\" data-root=\"{root}\" placeholder=\"{(french ? "IsValidIban, currency, phone…" : "IsValidIban, currency, phone…")}\"></div>"
+        + $"</label><input id=\"search\" type=\"search\" autocomplete=\"off\" data-root=\"{root}\" placeholder=\"IsValidIban, currency, phone…\"></div>"
         + "<div id=\"results\" role=\"status\" hidden></div>";
 }
 
@@ -141,8 +141,8 @@ static string Side(string current)
     foreach (var domain in Catalog.Domains)
     {
         html.Append("<h2>").Append(Encode(domain.English)).Append("</h2><ul>");
-        foreach (var entry in domain.Entries)
-            html.Append("<li>").Append(Layout.Link(entry.Name + ".html", entry.Name, " class=\"mono\"" + (entry.Name == current ? " aria-current=\"page\"" : ""))).Append("</li>");
+        foreach (var name in domain.Entries.Select(entry => entry.Name))
+            html.Append("<li>").Append(Layout.Link(name + ".html", name, " class=\"mono\"" + (name == current ? " aria-current=\"page\"" : ""))).Append("</li>");
         html.Append("</ul>");
     }
 

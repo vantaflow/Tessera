@@ -38,7 +38,7 @@ internal sealed class XmlDocs
     public string PlainSummary(string id)
     {
         // Depuis la version HTML, qui écrit le nom des membres cités ; seules ses balises partent
-        return WebUtility.HtmlDecode(Regex.Replace(Html(Find(id, "summary")), "<[^>]+>", ""));
+        return WebUtility.HtmlDecode(Regex.Replace(Html(Find(id, "summary")), "<[^>]+>", "", RegexOptions.None, TimeSpan.FromSeconds(1)));
     }
 
     private XElement? Find(string id, string name) => _members.GetValueOrDefault(id)?.Element(name);

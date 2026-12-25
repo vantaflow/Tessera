@@ -130,7 +130,7 @@ internal static class Catalog
                 Run(DecimalUtils.BreakDownVat(1000m, 19.25m, 0, amountIncludesVat: false)),
                 Run(DecimalUtils.RoundToDecimalPlaces(2.345m, 2)),
             ],
-            nameof(DateTimeUtils) => [Run(DateTimeUtils.AddBusinessDays(new DateTime(2026, 12, 24), 2).ToString("yyyy-MM-dd"))],
+            nameof(DateTimeUtils) => [Run(DateTimeUtils.AddBusinessDays(DateTime.Parse("2026-12-24", System.Globalization.CultureInfo.InvariantCulture), 2).ToString("yyyy-MM-dd"))],
             nameof(EmvQrCode) => [Run(EmvQrCode.CurrencyDecimals("952")), Run(EmvQrCode.Read("0002").Error)],
             nameof(StringUtils) => [Run(StringUtils.SanitizeForFileName("facture 12/2026?.pdf"))],
             _ => []
