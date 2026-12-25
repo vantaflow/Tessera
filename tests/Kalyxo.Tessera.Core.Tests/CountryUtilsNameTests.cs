@@ -1,0 +1,63 @@
+using System.Globalization;
+using System.Text;
+using KBA.CoreUtilities.Utilities;
+
+namespace Kalyxo.Tessera.Core.Tests;
+
+public class CountryUtilsNameTests
+{
+    private static string SansAccents(string texte)
+    {
+        var lettres = texte.Normalize(NormalizationForm.FormD)
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark);
+        return new string(lettres.ToArray()).Normalize(NormalizationForm.FormC);
+    }
+
+    [Fact]
+    public void GetCountryByName_rend_chaque_pays_par_son_nom_exact()
+    {
+        foreach (var pays in CountryUtils.GetAllCountries())
+        {
+            Assert.Equal(pays.Iso2, CountryUtils.GetCountryByName(pays.Name)?.Iso2);
+            Assert.Equal(pays.Iso2, CountryUtils.GetCountryByName(pays.Name.ToUpperInvariant())?.Iso2);
+            Assert.Equal(pays.Iso2, CountryUtils.GetCountryByName(SansAccents(pays.Name).ToLowerInvariant())?.Iso2);
+        }
+    }
+
+    [Theory]
+    [InlineData("Nigeria", "NG")]
+    [InlineData("Niger", "NE")]
+    [InlineData("Somalie", "SO")]
+    [InlineData("Mali", "ML")]
+    [InlineData("Guinée", "GN")]
+    [InlineData("senegal", "SN")]
+    [InlineData("  Sénégal  ", "SN")]
+    public void GetCountryByName_ne_confond_pas_les_noms_voisins(string nom, string iso2)
+    {
+        Assert.Equal(iso2, CountryUtils.GetCountryByName(nom)?.Iso2);
+    }
+
+    [Fact]
+    public void GetCountryByName_sans_nom_exact_cherche_le_debut_puis_le_contenu()
+    {
+        Assert.Equal("SN", CountryUtils.GetCountryByName("Séné")?.Iso2);
+        Assert.Equal("ML", CountryUtils.GetCountryByName("République du Mali")?.Iso2);
+        // « Guinée-Bissau (ancienne Guinée portugaise) » contient deux noms : le plus long l'emporte.
+        Assert.Equal("GW", CountryUtils.GetCountryByName("Guinée-Bissau (ancienne Guinée portugaise)")?.Iso2);
+    }
+
+    [Fact]
+    public void GetCountryByName_rend_null_sans_correspondance()
+    {
+        Assert.Null(CountryUtils.GetCountryByName(null!));
+        Assert.Null(CountryUtils.GetCountryByName("   "));
+        Assert.Null(CountryUtils.GetCountryByName("Atlantide"));
+    }
+
+    [Fact]
+    public void Les_capitales_du_Kazakhstan_et_du_Burundi_sont_a_jour()
+    {
+        Assert.Equal("Astana", CountryUtils.GetCountryByIso2("KZ")?.Capital);
+        Assert.Equal("Gitega", CountryUtils.GetCountryByIso2("BI")?.Capital);
+    }
+}

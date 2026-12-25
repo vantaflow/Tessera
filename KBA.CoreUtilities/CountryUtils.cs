@@ -37,7 +37,7 @@ namespace KBA.CoreUtilities.Utilities
             { "UG", new CountryInfo("UG", "UGA", "Ouganda", "256", "UGX", "Kampala", "en") },
             { "TZ", new CountryInfo("TZ", "TZA", "Tanzanie", "255", "TZS", "Dodoma", "sw") },
             { "RW", new CountryInfo("RW", "RWA", "Rwanda", "250", "RWF", "Kigali", "en") },
-            { "BI", new CountryInfo("BI", "BDI", "Burundi", "257", "BIF", "Bujumbura", "fr") },
+            { "BI", new CountryInfo("BI", "BDI", "Burundi", "257", "BIF", "Gitega", "fr") },
             { "DJ", new CountryInfo("DJ", "DJI", "Djibouti", "253", "DJF", "Djibouti", "fr") },
             { "ER", new CountryInfo("ER", "ERI", "Érythrée", "291", "ERN", "Asmara", "ti") },
             { "SO", new CountryInfo("SO", "SOM", "Somalie", "252", "SOS", "Mogadiscio", "so") },
@@ -186,7 +186,7 @@ namespace KBA.CoreUtilities.Utilities
             { "JO", new CountryInfo("JO", "JOR", "Jordanie", "962", "JOD", "Amman", "ar") },
             { "PS", new CountryInfo("PS", "PSE", "Palestine", "970", "ILS", "Ramallah", "ar") },
             { "IL", new CountryInfo("IL", "ISR", "Israël", "972", "ILS", "Jérusalem", "he") },
-            { "KZ", new CountryInfo("KZ", "KAZ", "Kazakhstan", "7", "KZT", "Noursoultan", "kk") },
+            { "KZ", new CountryInfo("KZ", "KAZ", "Kazakhstan", "7", "KZT", "Astana", "kk") },
             { "KG", new CountryInfo("KG", "KGZ", "Kirghizistan", "996", "KGS", "Bichkek", "ky") },
             { "UZ", new CountryInfo("UZ", "UZB", "Ouzbékistan", "998", "UZS", "Tachkent", "uz") },
             { "TM", new CountryInfo("TM", "TKM", "Turkménistan", "993", "TMT", "Achgabat", "tk") },
@@ -307,10 +307,20 @@ namespace KBA.CoreUtilities.Utilities
             if (string.IsNullOrWhiteSpace(countryName))
                 return null;
 
-            var normalizedName = countryName.Trim().ToLowerInvariant();
-            return _countries.Values.FirstOrDefault(c => 
-                c.Name.ToLowerInvariant().Contains(normalizedName) || 
-                normalizedName.Contains(c.Name.ToLowerInvariant()));
+            var name = countryName.Trim();
+            var compare = CultureInfo.InvariantCulture.CompareInfo;
+            const CompareOptions Loose =
+                CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+
+            // Exact name first (case and accents ignored), so that "Nigeria" is not answered with "Niger";
+            // then a name starting with the text, a name containing it, and last a name contained in the text
+            return _countries.Values.FirstOrDefault(c => compare.Compare(c.Name, name, Loose) == 0)
+                ?? _countries.Values.FirstOrDefault(c => compare.IsPrefix(c.Name, name, Loose))
+                ?? _countries.Values.FirstOrDefault(c => compare.IndexOf(c.Name, name, Loose) >= 0)
+                ?? _countries.Values
+                    .Where(c => compare.IndexOf(name, c.Name, Loose) >= 0)
+                    .OrderByDescending(c => c.Name.Length)
+                    .FirstOrDefault();
         }
 
         public static string? GetIso2FromIso3(string iso3Code)
