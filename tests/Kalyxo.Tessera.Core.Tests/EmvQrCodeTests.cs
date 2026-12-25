@@ -214,6 +214,10 @@ public class EmvQrCodeTests
         Assert.Equal(EmvQrCodeError.Format, Lire("54041000", devise: "").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire("54041000", devise: "5303ABC").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire("54041000", devise: "530295").Error);
+        Assert.Equal(EmvQrCodeError.Format, Lire("54041000", devise: "530395A").Error);
+        Assert.Equal(EmvQrCodeError.Format, Lire("5402.5", devise: "5303978").Error);
+        Assert.Equal(EmvQrCodeError.Format, Lire("541412345678901.50", devise: "5303978").Error);     // 14 caractères
+        Assert.Equal(1234567890.50m, Lire("54131234567890.50", devise: "5303978").Data!.Amount);     // 13, le maximum
         Assert.Equal(EmvQrCodeError.Format, Lire(compte: "").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire(compte: "2904ABCD").Error);
         Assert.Equal(EmvQrCodeError.Format, Lire(compte: "2609010512345").Error);                    // compte sans réseau (sous-champ 00)
@@ -371,5 +375,17 @@ public class EmvQrCodeTests
         Assert.Equal(new Currency("XOF", "952", 0), Currencies.Find("952"));
         Assert.Null(Currencies.Find("xof"));
         Assert.Null(Currencies.Find(null!));
+    }
+
+    [Fact]
+    public void La_reference_de_facture_ecrite_est_relue()
+    {
+        var texte = EmvQrCode.Write(new EmvPaymentData
+        {
+            MerchantName = "Boutique", MerchantCity = "Dakar", CountryCode = "SN", CurrencyCode = "952", MerchantCategoryCode = "5999",
+            MerchantGuid = "com.example", MerchantIdentifier = "M-001", Amount = 1000, AdditionalData = "0104F-42"
+        });
+
+        Assert.Equal("0104F-42", EmvQrCode.Read(texte).Data!.AdditionalData);
     }
 }
