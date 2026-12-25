@@ -23,6 +23,9 @@ var assembly = typeof(ValidationUtils).Assembly;
 var docs = new XmlDocs(Path.ChangeExtension(assembly.Location, ".xml"));
 var version = assembly.GetName().Version?.ToString(3) ?? "";
 
+// UTF-8 sans marque d'ordre d'octets : certains lecteurs de JSON la refusent
+var Utf8SansBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
 const BindingFlags Declared = BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
 var types = assembly.GetExportedTypes()
@@ -41,14 +44,14 @@ foreach (var asset in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, 
 
 foreach (var type in types)
 {
-    await File.WriteAllTextAsync(Path.Combine(output, FileName(type)), Page(type.Name, TypePage(type)), Encoding.UTF8);
+    await File.WriteAllTextAsync(Path.Combine(output, FileName(type)), Page(type.Name, TypePage(type)), Utf8SansBom);
 }
 
-await File.WriteAllTextAsync(Path.Combine(output, "index.html"), Page("Reference", HomePage()), Encoding.UTF8);
+await File.WriteAllTextAsync(Path.Combine(output, "index.html"), Page("Reference", HomePage()), Utf8SansBom);
 await File.WriteAllTextAsync(
     Path.Combine(output, "search-index.json"),
     JsonSerializer.Serialize(searchIndex, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }),
-    Encoding.UTF8);
+    Utf8SansBom);
 
 Console.WriteLine($"{types.Count} types, {searchIndex.Count} membres, {undocumented.Count} sans description → {output}");
 foreach (var member in undocumented)
