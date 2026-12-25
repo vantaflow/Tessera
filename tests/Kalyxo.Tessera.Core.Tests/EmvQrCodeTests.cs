@@ -356,4 +356,15 @@ public class EmvQrCodeTests
     {
         Assert.Equal("MerchantName", Assert.Throws<ArgumentException>(() => QrCodeUtils.GenerateEmvPaymentQrCode(Paiement(500m, nom: nom))).ParamName);
     }
+
+    [Fact]
+    public void Chaque_pays_a_une_devise_active_et_les_codes_sont_uniques()
+    {
+        Assert.Equal(165, Currencies.All.Count);
+        Assert.Equal(165, Currencies.All.Select(devise => devise.NumericCode).Distinct().Count());
+        Assert.All(CountryUtils.GetAllCountries(), pays => Assert.Equal(pays.CurrencyCode, Currencies.Find(pays.CurrencyCode)?.Code));
+        Assert.Equal(new Currency("XOF", "952", 0), Currencies.Find("952"));
+        Assert.Null(Currencies.Find("xof"));
+        Assert.Null(Currencies.Find(null!));
+    }
 }

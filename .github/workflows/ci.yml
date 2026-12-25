@@ -12,7 +12,7 @@ env:
   SOLUTION: Kalyxo.Tessera.sln
   # Nombre minimal de tests réellement exécutés : le total actuel. À relever quand des tests
   # sont ajoutés ; ne jamais le baisser.
-  SEUIL_TESTS: 544
+  SEUIL_TESTS: 643
 
 jobs:
   build-test:
@@ -51,5 +51,5 @@ jobs:
       # La version livrée au serveur est lancée ici telle quelle : langue, fuseaux et base sont contrôlés au démarrage.
       - name: Service publié pour Linux
         run: |
-          dotnet publish src/Kalyxo.Tessera.Web --configuration Release --runtime linux-x64 --self-contained --output publication
+          dotnet publish src/Kalyxo.Tessera.Web --configuration Release --runtime linux-x64 --self-contained --output publication -warnaserror:NU1901,NU1902,NU1903,NU1904
           bash .github/scripts/essayer-service.sh publication

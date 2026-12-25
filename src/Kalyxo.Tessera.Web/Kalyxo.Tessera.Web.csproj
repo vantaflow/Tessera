@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Kalyxo.Tessera.Core\Kalyxo.Tessera.Core.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="libphonenumber-csharp" Version="9.0.46" />
   </ItemGroup>
 
   <!-- Sur le serveur, les données de langue (ICU) voyagent avec l'application -->

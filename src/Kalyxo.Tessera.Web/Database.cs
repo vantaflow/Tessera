@@ -28,7 +28,8 @@ public sealed class Database
     public Database(string directory)
     {
         FilePath = Path.Combine(directory, "comptes.db");
-        _connectionString = new SqliteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true }.ToString();
+        // Sans création : si le fichier disparaît, le service doit le dire et non repartir d'une base vide
+        _connectionString = new SqliteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, Mode = SqliteOpenMode.ReadWrite }.ToString();
     }
 
     public string FilePath { get; }
@@ -53,6 +54,15 @@ public sealed class Database
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
             using var file = new FileStream(FilePath, options);
+        }
+
+        // Une base restaurée peut arriver avec des droits plus larges
+        if (!OperatingSystem.IsWindows())
+        {
+            foreach (var path in new[] { FilePath, FilePath + "-wal", FilePath + "-shm" }.Where(File.Exists))
+            {
+                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
         }
 
         using var connection = Open();
@@ -86,7 +96,7 @@ public sealed class Database
         {
             using var connection = Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA schema_version;";
+            command.CommandText = "SELECT COUNT(*) FROM api_keys LIMIT 1;";
             return command.ExecuteScalar() != null;
         }
         catch (SqliteException)

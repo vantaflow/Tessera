@@ -216,4 +216,18 @@ public class ApiKeyTests
         Assert.Matches("POST /v1/essai 401 [0-9]+ ms -", journal);
         Assert.Matches("OTHER ", journal);
     }
+
+    [Fact]
+    public async Task Une_base_restauree_avec_des_droits_trop_larges_est_refermee()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        await using var serveur = await Demarrer();
+        File.SetUnixFileMode(serveur.DatabasePath, (UnixFileMode)0b110_100_100);
+
+        new Database(serveur.Options.DataDirectory).Initialize();
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(serveur.DatabasePath));
+    }
 }

@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
+using Kalyxo.Tessera.Web.Endpoints;
 
 namespace Kalyxo.Tessera.Web;
 
@@ -9,6 +10,9 @@ namespace Kalyxo.Tessera.Web;
 public static class TesseraApp
 {
     public const int MaxBodySize = 16 * 1024;
+
+    // Le serveur héberge d'autres sites : une avalanche d'appels ne doit pas prendre toutes ses ressources
+    private const int MaxConnections = 200;
 
     public static string Version { get; } =
         typeof(TesseraApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
@@ -20,11 +24,16 @@ public static class TesseraApp
     {
         StartupChecks.Run(StartupChecks.Required);
 
+        // Le service parle en HTTP simple : c'est Caddy, sur la même machine, qui chiffre
+        if (!Uri.TryCreate(options.Url, UriKind.Absolute, out var url) || !url.IsLoopback)
+            throw new InvalidOperationException("TESSERA_URL doit être une adresse locale, comme http://127.0.0.1:8800.");
+
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions { ApplicationName = typeof(TesseraApp).Assembly.GetName().Name });
         builder.WebHost.UseKestrelCore().UseUrls(options.Url).ConfigureKestrel(kestrel =>
         {
             kestrel.AddServerHeader = false;
             kestrel.Limits.MaxRequestBodySize = MaxBodySize;
+            kestrel.Limits.MaxConcurrentConnections = MaxConnections;
         });
 
         // Les messages du cadre peuvent citer une valeur reçue : seuls les nôtres et ses avertissements de démarrage sortent
@@ -63,6 +72,11 @@ public static class TesseraApp
         app.UseRateLimiter();
 
         app.MapGet("/health", Health);
+        var api = app.MapGroup("/v1");
+        api.MapValidation();
+        api.MapReference();
+        api.MapPayments();
+        api.MapDates();
         mapMore?.Invoke(app);
         return app;
     }

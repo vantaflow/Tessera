@@ -46,6 +46,9 @@ public static partial class Problems
         if (exception is BadHttpRequestException bad)
             return FromStatus(bad.StatusCode).ExecuteAsync(context);
 
+        if (exception is Endpoints.InvalidInputException input)
+            return Invalid(input.Field, input.Message).ExecuteAsync(context);
+
         LogUnexpected(context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Tessera.Errors"),
             exception?.GetType().FullName ?? "inconnue", exception?.TargetSite?.DeclaringType?.FullName ?? "inconnu");
         return Create(StatusCodes.Status500InternalServerError, "internal_error", "An unexpected error occurred.").ExecuteAsync(context);

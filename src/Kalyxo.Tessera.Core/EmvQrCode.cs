@@ -28,32 +28,14 @@ namespace Kalyxo.Tessera.Core.Utilities
         private const int MaxAmountLength = 13;
         private const string ChecksumHeader = "6304";
 
-        // ISO 4217 numeric codes whose number of decimals is not two
-        private static readonly HashSet<string> CurrenciesWithoutDecimals = new(StringComparer.Ordinal)
-        {
-            "108", "152", "174", "262", "324", "352", "392", "410", "548", "600", "646", "704", "800", "940", "950", "952", "953"
-        };
-
-        private static readonly HashSet<string> CurrenciesWithThreeDecimals = new(StringComparer.Ordinal)
-        {
-            "048", "368", "400", "414", "434", "512", "788"
-        };
-
         /// <summary>
         /// Number of decimals of a currency given by its ISO 4217 numeric code.
         /// </summary>
         /// <param name="numericCode">Three digits, for instance "952" for XOF.</param>
-        /// <returns>0, 3 or 4 for the exceptions of ISO 4217, 2 for any other code.</returns>
+        /// <returns>0, 2, 3 or 4; 2 for an unknown code.</returns>
         public static int CurrencyDecimals(string numericCode)
         {
-            if (CurrenciesWithoutDecimals.Contains(numericCode))
-                return 0;
-
-            if (CurrenciesWithThreeDecimals.Contains(numericCode))
-                return 3;
-
-            // Units of account: Unidad de Fomento (Chile) and Unidad Previsional (Uruguay)
-            return numericCode is "990" or "927" ? 4 : 2;
+            return Currencies.Find(numericCode)?.Decimals ?? 2;
         }
 
         /// <summary>

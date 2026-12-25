@@ -115,4 +115,25 @@ public class ServiceTests
         Assert.DoesNotContain("présent", erreur.Message);
         StartupChecks.Run(StartupChecks.Required);
     }
+
+    [Theory]
+    [InlineData("http://0.0.0.0:0")]
+    [InlineData("http://192.168.1.10:8800")]
+    [InlineData("http://*:8800")]
+    [InlineData("")]
+    public void Le_service_refuse_d_ecouter_ailleurs_qu_en_local(string adresse)
+    {
+        Assert.Throws<InvalidOperationException>(() => TesseraApp.Build(new TesseraOptions(Path.GetTempPath(), adresse)));
+    }
+
+    [Fact]
+    public async Task Une_base_supprimee_n_est_pas_recreee_vide_en_silence()
+    {
+        await using var serveur = await TestServer.StartAsync();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        foreach (var fichier in Directory.GetFiles(serveur.Options.DataDirectory)) File.Delete(fichier);
+
+        await VerifierErreur(await serveur.Client.GetAsync("/health"), HttpStatusCode.ServiceUnavailable, "unavailable");
+        Assert.False(File.Exists(serveur.DatabasePath));
+    }
 }

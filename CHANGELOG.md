@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `IsValidBic` refuses a country that does not exist.
 
 ### Added
+- `Kalyxo.Tessera.Web`: the HTTP API of Tessera (validation, countries and currencies, phone numbers,
+  payment QR codes, amounts, dates), protected by access keys.
+- `Currencies`: the active currencies of ISO 4217 with their numeric code and decimals.
+- `ValidationUtils.CheckVatNumber`: the country of the number, and whether its check digits were verified.
 - `BankCodes`: the reason why an IBAN or a BIC is refused, and whether a country is in the registry.
 - `DecimalUtils.BreakDownVat` splits an amount into net, VAT and gross that always add up.
 

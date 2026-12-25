@@ -1,0 +1,346 @@
+using System.IO.Compression;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Kalyxo.Tessera.Core.Utilities;
+using PhoneNumbers;
+using ZXing;
+using ZXing.Common;
+using ZXing.QrCode;
+
+namespace Kalyxo.Tessera.Web.Tests;
+
+/// <summary>Chaque route, appelée par HTTP avec une vraie clé.</summary>
+public sealed class EndpointTests : IAsyncLifetime
+{
+    private TestServer _serveur = null!;
+    private HttpClient _client = null!;
+
+    public async Task InitializeAsync()
+    {
+        _serveur = await TestServer.StartAsync();
+        _client = _serveur.ClientWith(_serveur.Keys.Create("tests"));
+    }
+
+    public async Task DisposeAsync()
+    {
+        _client.Dispose();
+        await _serveur.DisposeAsync();
+    }
+
+    private async Task<(HttpStatusCode Statut, JsonNode Corps)> Envoyer(string route, string json)
+    {
+        // Une clé par appel : ces tests ne portent pas sur la limite de débit.
+        using var client = _serveur.ClientWith(_serveur.Keys.Create("appel"));
+        var reponse = await client.PostAsync("/v1/" + route, new StringContent(json, Encoding.UTF8, "application/json"));
+        return (reponse.StatusCode, JsonNode.Parse(await reponse.Content.ReadAsStringAsync())!);
+    }
+
+    private async Task Attendre(string route, string json, string attendu)
+    {
+        var (statut, corps) = await Envoyer(route, json);
+
+        Assert.True(statut == HttpStatusCode.OK, $"{statut} {corps.ToJsonString()}");
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(attendu), corps), corps.ToJsonString());
+    }
+
+    private async Task Refuser(string route, string json, string champ)
+    {
+        var (statut, corps) = await Envoyer(route, json);
+
+        Assert.Equal(HttpStatusCode.BadRequest, statut);
+        Assert.Equal("invalid_request", (string?)corps["code"]);
+        Assert.True(corps["errors"]?[champ] != null, corps.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("iban/validate", "{\"iban\":\"fr14 2004 1010 0505 0001 3m02 606\"}",
+        "{\"valid\":true,\"reason\":null,\"countryCode\":\"FR\",\"inRegistry\":true,\"formatted\":\"FR14 2004 1010 0505 0001 3M02 606\"}")]
+    [InlineData("iban/validate", "{\"iban\":\"MA64011519000001205000534921\"}",
+        "{\"valid\":true,\"reason\":null,\"countryCode\":\"MA\",\"inRegistry\":false,\"formatted\":\"MA64 0115 1900 0001 2050 0053 4921\"}")]
+    [InlineData("iban/validate", "{\"iban\":\"FR1520041010050500013M02606\"}",
+        "{\"valid\":false,\"reason\":\"checksum\",\"countryCode\":null,\"inRegistry\":null,\"formatted\":null}")]
+    [InlineData("iban/validate", "{\"iban\":\"\"}",
+        "{\"valid\":false,\"reason\":\"format\",\"countryCode\":null,\"inRegistry\":null,\"formatted\":null}")]
+    [InlineData("bic/validate", "{\"bic\":\"BCMAMAMC\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"MA\"}")]
+    [InlineData("bic/validate", "{\"bic\":\"DEUTZZFF\"}", "{\"valid\":false,\"reason\":\"country\",\"countryCode\":null}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"FR40303265045\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"FR\",\"checkDigitVerified\":true}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"40303265045\",\"countryCode\":\"FR\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"FR\",\"checkDigitVerified\":true}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"FR41303265045\"}", "{\"valid\":false,\"reason\":\"invalid\",\"countryCode\":\"FR\",\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"FR0J303265045\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"FR\",\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"EE123456789\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"EE\",\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"GBGD001\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"GB\",\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"IE1A23456B\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"IE\",\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"ESK1234567L\"}", "{\"valid\":true,\"reason\":null,\"countryCode\":\"ES\",\"checkDigitVerified\":false}")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"US123456789\"}", "{\"valid\":false,\"reason\":\"country\",\"countryCode\":null,\"checkDigitVerified\":false}")]
+    [InlineData("phone/parse", "{\"number\":\"77 123 45 67\",\"countryCode\":\"SN\"}",
+        "{\"valid\":true,\"reason\":null,\"countryCode\":\"SN\",\"e164\":\"+221771234567\",\"national\":\"77 123 45 67\",\"international\":\"+221 77 123 45 67\",\"type\":\"mobile\"}")]
+    [InlineData("phone/parse", "{\"number\":\"+2250701020304\"}",
+        "{\"valid\":true,\"reason\":null,\"countryCode\":\"CI\",\"e164\":\"+2250701020304\",\"national\":\"07 01 02 0304\",\"international\":\"+225 07 01 02 0304\",\"type\":\"mobile\"}")]
+    public Task Une_valeur_est_validee(string route, string demande, string attendu) => Attendre(route, demande, attendu);
+
+    [Theory]
+    [InlineData("0771234567", "SN", "length")]        // pas de 0 national au Sénégal
+    [InlineData("121234567", "SN", "invalid")]
+    [InlineData("771234567", null, "country")]
+    [InlineData("77123", "SN", "length")]
+    [InlineData("+999123456789", null, "country")]
+    [InlineData("0800 FLEURS", "FR", "format")]
+    [InlineData("0612345678 poste 12", "FR", "format")]
+    [InlineData("", "FR", "format")]
+    public async Task Un_telephone_faux_rend_un_motif_et_aucune_forme(string numero, string? pays, string motif)
+    {
+        var (statut, corps) = await Envoyer("phone/parse", JsonSerializer.Serialize(new { number = numero, countryCode = pays }));
+
+        Assert.Equal(HttpStatusCode.OK, statut);
+        Assert.False((bool)corps["valid"]!);
+        Assert.Equal(motif, (string?)corps["reason"]);
+        Assert.Null(corps["e164"]);
+        Assert.Null(corps["national"]);
+        Assert.Null(corps["international"]);
+    }
+
+    [Fact]
+    public async Task Le_numero_d_exemple_de_chaque_pays_garde_tous_ses_chiffres()
+    {
+        var bibliotheque = PhoneNumberUtil.GetInstance();
+        var pays = bibliotheque.GetSupportedRegions().OrderBy(code => code, StringComparer.Ordinal).ToList();
+        Assert.True(pays.Count > 240);
+
+        var ecarts = await Task.WhenAll(pays.Select(async code =>
+        {
+            var e164 = bibliotheque.Format(bibliotheque.GetExampleNumber(code), PhoneNumberFormat.E164);
+            var (_, corps) = await Envoyer("phone/parse", JsonSerializer.Serialize(new { number = e164 }));
+            var chiffres = string.Concat(((string?)corps["international"] ?? "").Where(char.IsAsciiDigit));
+            return (string?)corps["e164"] == e164 && "+" + chiffres == e164 ? null : code;
+        }));
+
+        Assert.Empty(ecarts.Where(code => code != null));
+    }
+
+    private const string Qr = "{\"merchantName\":\"Café Élégant\",\"merchantCity\":\"Thiès\",\"countryCode\":\"SN\",\"currency\":\"XOF\"," +
+        "\"merchantAccount\":{\"guid\":\"sn.exemple\",\"id\":\"M-001\"}";
+
+    [Fact]
+    public async Task Un_QR_cree_se_relit_avec_le_meme_montant_et_son_image_porte_le_meme_texte()
+    {
+        var (statut, cree) = await Envoyer("emv-qr", Qr + ",\"amount\":\"1000\",\"image\":true}");
+        Assert.Equal(HttpStatusCode.OK, statut);
+        var texte = (string)cree["payload"]!;
+
+        Assert.Contains("54041000", texte);
+        Assert.Equal(("Cafe Elegant", "Thies", "1000", "dynamic"),
+            ((string?)cree["merchantName"], (string?)cree["merchantCity"], (string?)cree["amount"], (string?)cree["mode"]));
+        Assert.Equal(texte, LireImage(Convert.FromBase64String((string)cree["png"]!)));
+        await Attendre("emv-qr/parse", JsonSerializer.Serialize(new { payload = texte }),
+            "{\"valid\":true,\"reason\":null,\"merchantName\":\"Cafe Elegant\",\"merchantCity\":\"Thies\",\"countryCode\":\"SN\",\"currency\":\"XOF\"," +
+            "\"amount\":\"1000\",\"merchantAccount\":{\"guid\":\"sn.exemple\",\"id\":\"M-001\"},\"categoryCode\":\"0000\",\"mode\":\"dynamic\",\"tip\":null}");
+    }
+
+    [Fact]
+    public async Task Sans_montant_le_payeur_choisit_et_le_QR_est_reutilisable()
+    {
+        var (_, corps) = await Envoyer("emv-qr", Qr + "}");
+
+        Assert.Null(corps["amount"]);
+        Assert.Null(corps["png"]);
+        Assert.Equal("static", (string?)corps["mode"]);
+        Assert.Equal("dynamic", (string?)(await Envoyer("emv-qr", Qr + ",\"mode\":\"dynamic\"}")).Corps["mode"]);
+        Assert.Equal("static", (string?)(await Envoyer("emv-qr", Qr + ",\"mode\":\"static\",\"amount\":\"5\"}")).Corps["mode"]);
+    }
+
+    [Theory]
+    [InlineData("}", "amount\":\"10.5", "amount")]
+    [InlineData("}", "amount\":\"0", "amount")]
+    [InlineData("}", "amount\":\"-5", "amount")]
+    [InlineData("}", "amount\":\"1e3", "amount")]
+    [InlineData("}", "amount\":\"1 000", "amount")]
+    [InlineData("}", "amount\":\"1,5", "amount")]
+    [InlineData("}", "amount\":\"99999999999999", "amount")]
+    [InlineData("}", "categoryCode\":\"59", "categoryCode")]
+    [InlineData("}", "mode\":\"11", "mode")]
+    [InlineData("\"XOF\"", "\"xof\"", "currency")]
+    [InlineData("\"XOF\"", "\"952\"", "currency")]
+    [InlineData("\"SN\"", "\"sn\"", "countryCode")]
+    [InlineData("\"Thiès\"", "\"Saint-Louis du Sénégal\"", "merchantCity")]
+    [InlineData("\"Café Élégant\"", "\"متجر\"", "merchantName")]
+    [InlineData("\"M-001\"", "\" \"", "merchantAccount.id")]
+    [InlineData("\"sn.exemple\"", "\"\"", "merchantAccount.guid")]
+    public Task Un_QR_impossible_est_refuse_en_nommant_le_champ(string cherche, string remplace, string champ)
+    {
+        var demande = cherche == "}" ? Qr + ",\"" + remplace + "\"}" : (Qr + "}").Replace(cherche, remplace);
+        return Refuser("emv-qr", demande, champ);
+    }
+
+    [Fact]
+    public async Task Un_montant_en_nombre_JSON_ou_un_QR_sans_beneficiaire_est_refuse()
+    {
+        Assert.Equal(HttpStatusCode.BadRequest, (await Envoyer("emv-qr", Qr + ",\"amount\":1000}")).Statut);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Envoyer("emv-qr", "{\"merchantName\":\"A\",\"merchantCity\":\"B\",\"countryCode\":\"SN\",\"currency\":\"XOF\"}")).Statut);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Envoyer("amounts/vat", "{\"amount\":1000,\"rate\":\"20\",\"decimals\":2}")).Statut);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Envoyer("amounts/round", "{\"amount\":\"1\",\"decimals\":\"2\"}")).Statut);
+    }
+
+    [Fact]
+    public async Task Un_QR_faux_ou_avec_frais_est_signale()
+    {
+        await Verifier("bonjour", "format");
+        await Verifier("00020101021129", "truncated");
+        var debut = "00020101021229080004ABCD52045999530395254041000550202560250" + "5802SN5908Boutique6005Dakar6304";
+        await Verifier(debut + "0000", "checksum");
+        var (_, frais) = await Envoyer("emv-qr/parse", JsonSerializer.Serialize(new { payload = debut + EmvQrCode.Checksum(debut) }));
+        Assert.Equal(("1000", "fixed", "50"), ((string?)frais["amount"], (string?)frais["tip"]!["kind"], (string?)frais["tip"]!["value"]));
+
+        async Task Verifier(string texte, string motif)
+        {
+            var (statut, corps) = await Envoyer("emv-qr/parse", JsonSerializer.Serialize(new { payload = texte }));
+            Assert.Equal(HttpStatusCode.OK, statut);
+            Assert.Equal((false, motif), ((bool)corps["valid"]!, (string?)corps["reason"]));
+        }
+    }
+
+    [Theory]
+    [InlineData("amounts/round", "{\"amount\":\"2.345\",\"decimals\":2}", "{\"amount\":\"2.35\"}")]
+    [InlineData("amounts/round", "{\"amount\":\"-2.345\",\"decimals\":2}", "{\"amount\":\"-2.35\"}")]
+    [InlineData("amounts/round", "{\"amount\":\"2.5\",\"decimals\":0}", "{\"amount\":\"3\"}")]
+    [InlineData("amounts/vat", "{\"amount\":\"1000\",\"rate\":\"19.25\",\"decimals\":0}", "{\"net\":\"1000\",\"vat\":\"193\",\"gross\":\"1193\"}")]
+    [InlineData("amounts/vat", "{\"amount\":\"1193\",\"rate\":\"19.25\",\"decimals\":0,\"amountIncludesVat\":true}", "{\"net\":\"1000\",\"vat\":\"193\",\"gross\":\"1193\"}")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1}", "{\"date\":\"2026-12-28\"}")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-28\",\"days\":-1}", "{\"date\":\"2026-12-25\"}")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-26\",\"days\":0}", "{\"date\":\"2026-12-26\"}")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-24\",\"days\":1,\"restDays\":[\"friday\",\"saturday\"],\"holidays\":[\"2026-12-27\"]}", "{\"date\":\"2026-12-28\"}")]
+    [InlineData("business-days/count", "{\"start\":\"2026-12-21\",\"end\":\"2026-12-28\"}", "{\"days\":5}")]
+    [InlineData("business-days/count", "{\"start\":\"2026-12-28\",\"end\":\"2026-12-21\"}", "{\"days\":-5}")]
+    [InlineData("business-days/count", "{\"start\":\"2026-12-21\",\"end\":\"2026-12-28\",\"holidays\":[\"2026-12-25\",\"2026-12-26\"]}", "{\"days\":4}")]
+    [InlineData("business-days/count", "{\"start\":\"2026-12-21\",\"end\":\"2026-12-28\",\"restDays\":[]}", "{\"days\":7}")]
+    [InlineData("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"Europe/Paris\",\"to\":\"Africa/Dakar\"}",
+        "{\"dateTime\":\"2026-12-25T13:30:00\",\"offset\":\"+00:00\",\"utc\":\"2026-12-25T13:30:00Z\",\"ambiguous\":false}")]
+    [InlineData("time/convert", "{\"dateTime\":\"2026-10-25T02:30:00\",\"from\":\"Europe/Paris\",\"to\":\"Asia/Kolkata\"}",
+        "{\"dateTime\":\"2026-10-25T06:00:00\",\"offset\":\"+05:30\",\"utc\":\"2026-10-25T00:30:00Z\",\"ambiguous\":true}")]
+    public Task Un_calcul_rend_la_valeur_exacte(string route, string demande, string attendu) => Attendre(route, demande, attendu);
+
+    [Theory]
+    [InlineData("iban/validate", "{\"iban\":\"$65\"}", "iban")]
+    [InlineData("vat/validate", "{\"vatNumber\":\"1\",\"countryCode\":\"fr\"}", "countryCode")]
+    [InlineData("phone/parse", "{\"number\":\"1\",\"countryCode\":\"FRA\"}", "countryCode")]
+    [InlineData("amounts/round", "{\"amount\":\"1\",\"decimals\":5}", "decimals")]
+    [InlineData("amounts/round", "{\"amount\":\"\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/round", "{\"amount\":\".5\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/round", "{\"amount\":\"1.2.3\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/round", "{\"amount\":\"--1\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/round", "{\"amount\":\"99999999999999999999999999999999\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/round", "{\"amount\":\"0.123456789012345678901234567891\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/vat", "{\"amount\":\"1.005\",\"rate\":\"20\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/vat", "{\"amount\":\"1000000000000000\",\"rate\":\"20\",\"decimals\":2}", "amount")]
+    [InlineData("amounts/vat", "{\"amount\":\"1\",\"rate\":\"101\",\"decimals\":2}", "rate")]
+    [InlineData("amounts/vat", "{\"amount\":\"1\",\"rate\":\"20\",\"decimals\":-1}", "decimals")]
+    [InlineData("business-days/add", "{\"date\":\"2026-02-30\",\"days\":1}", "date")]
+    [InlineData("business-days/add", "{\"date\":\"1899-12-31\",\"days\":1}", "date")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-25\",\"days\":10001}", "days")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-25\",\"days\":-2147483648}", "days")]
+    [InlineData("business-days/add", "{\"date\":\"2200-12-31\",\"days\":1}", "days")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1,\"restDays\":[\"Friday\"]}", "restDays")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1,\"restDays\":[\"monday\",\"tuesday\",\"wednesday\",\"thursday\",\"friday\",\"saturday\",\"sunday\"]}", "restDays")]
+    [InlineData("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1,\"holidays\":[\"25/12/2026\"]}", "holidays")]
+    [InlineData("business-days/count", "{\"start\":\"2026-12-25\",\"end\":\"2201-01-01\"}", "end")]
+    [InlineData("time/convert", "{\"dateTime\":\"2026-03-29T02:30:00\",\"from\":\"Europe/Paris\",\"to\":\"UTC\"}", "dateTime")]
+    [InlineData("time/convert", "{\"dateTime\":\"2026-03-29 12:30\",\"from\":\"Europe/Paris\",\"to\":\"UTC\"}", "dateTime")]
+    [InlineData("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"../../etc/passwd\",\"to\":\"UTC\"}", "from")]
+    [InlineData("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"UTC\",\"to\":\"Romance Standard Time\"}", "to")]
+    [InlineData("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"UTC\",\"to\":\"Lune/Mer\"}", "to")]
+    public Task Une_valeur_hors_contrat_rend_400_en_nommant_le_champ(string route, string demande, string champ)
+    {
+        return Refuser(route, demande.Replace("$65", new string('1', 65)), champ);
+    }
+
+    [Fact]
+    public async Task Un_element_null_dans_une_liste_ou_367_feries_rendent_400()
+    {
+        var feries = string.Join(',', Enumerable.Repeat("\"2026-12-25\"", 367));
+
+        await Refuser("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1,\"holidays\":[" + feries + "]}", "holidays");
+        await Refuser("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1,\"holidays\":[null]}", "holidays");
+        await Refuser("business-days/add", "{\"date\":\"2026-12-25\",\"days\":1,\"restDays\":[null]}", "restDays");
+    }
+
+    [Fact]
+    public async Task Les_pays_et_les_devises_se_lisent_par_code()
+    {
+        async Task<(HttpStatusCode, JsonNode)> Lire(string route)
+        {
+            var reponse = await _client.GetAsync("/v1/" + route);
+            return (reponse.StatusCode, JsonNode.Parse(await reponse.Content.ReadAsStringAsync())!);
+        }
+
+        const string senegal = "{\"iso2\":\"SN\",\"iso3\":\"SEN\",\"name\":\"Sénégal\",\"phoneCode\":\"221\",\"currency\":\"XOF\",\"capital\":\"Dakar\",\"region\":\"UEMOA\"}";
+        var (statut, parIso2) = await Lire("countries/SN");
+        Assert.Equal(HttpStatusCode.OK, statut);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse(senegal), parIso2), parIso2.ToJsonString());
+        Assert.True(JsonNode.DeepEquals(parIso2, (await Lire("countries/SEN")).Item2));
+        Assert.Equal(HttpStatusCode.NotFound, (await Lire("countries/ZZ")).Item1);
+
+        Assert.Equal(213, (await Lire("countries")).Item2["countries"]!.AsArray().Count);
+        Assert.Equal(8, (await Lire("countries?region=UEMOA")).Item2["countries"]!.AsArray().Count);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Lire("countries?region=Afrique")).Item1);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Lire("countries?region=")).Item1);
+
+        var (_, tnd) = await Lire("currencies/TND/countries");
+        Assert.Equal((3, "TN"), ((int)tnd["decimals"]!, (string?)tnd["countries"]![0]!["iso2"]));
+        Assert.Equal(8, (await Lire("currencies/XOF/countries")).Item2["countries"]!.AsArray().Count);
+        Assert.Equal(HttpStatusCode.NotFound, (await Lire("currencies/952/countries")).Item1);
+        Assert.Equal(HttpStatusCode.NotFound, (await Lire("currencies/ZZZ/countries")).Item1);
+    }
+
+    [Fact]
+    public async Task Aucune_valeur_soumise_n_arrive_dans_les_journaux()
+    {
+        await Envoyer("iban/validate", "{\"iban\":\"FR1420041010050500013M02606\"}");
+        await Envoyer("phone/parse", "{\"number\":\"+221771234567\"}");
+        await Envoyer("emv-qr", Qr + ",\"amount\":\"424242\"}");
+        await Envoyer("emv-qr", Qr + ",\"amount\":\"424242.5\"}");
+        await Envoyer("amounts/vat", "{\"amount\":\"424242\",\"rate\":\"999\",\"decimals\":2}");
+        await Envoyer("time/convert", "{\"dateTime\":\"2026-12-25T14:30:00\",\"from\":\"Zone/Secrete\",\"to\":\"UTC\"}");
+        await _client.GetAsync("/v1/countries/SECRET?region=SECRET");
+
+        foreach (var valeur in new[] { "20041010", "771234567", "Café", "Cafe", "M-001", "424242", "Secrete", "SECRET" })
+        {
+            Assert.DoesNotContain(valeur, _serveur.Logs);
+        }
+
+        Assert.Contains("GET /v1/countries/{code} 404", _serveur.Logs);
+    }
+
+    // Lecture minimale d'un PNG de QRCoder (un bit par point), pour ne pas dépendre de System.Drawing.
+    private static string LireImage(byte[] png)
+    {
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, png.Take(4));
+        int Entier(int position) => (png[position] << 24) | (png[position + 1] << 16) | (png[position + 2] << 8) | png[position + 3];
+        var (largeur, hauteur) = (Entier(16), Entier(20));
+        Assert.Equal(1, png[24]);
+
+        using var donnees = new MemoryStream();
+        for (var i = 8; i < png.Length;)
+        {
+            var taille = Entier(i);
+            if (Encoding.ASCII.GetString(png, i + 4, 4) == "IDAT") donnees.Write(png, i + 8, taille);
+            i += taille + 12;
+        }
+
+        donnees.Position = 0;
+        using var lignes = new MemoryStream();
+        using (var zlib = new ZLibStream(donnees, CompressionMode.Decompress)) zlib.CopyTo(lignes);
+        var points = lignes.ToArray();
+        var pas = (largeur + 7) / 8 + 1;
+        var gris = new byte[largeur * hauteur];
+        for (var y = 0; y < hauteur; y++)
+        {
+            Assert.Equal(0, points[y * pas]);
+            for (var x = 0; x < largeur; x++)
+                gris[y * largeur + x] = (points[y * pas + 1 + x / 8] >> (7 - x % 8) & 1) == 1 ? (byte)255 : (byte)0;
+        }
+
+        var source = new RGBLuminanceSource(gris, largeur, hauteur, RGBLuminanceSource.BitmapFormat.Gray8);
+        return new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(source))).Text;
+    }
+}
