@@ -37,8 +37,23 @@ dotnet build Kalyxo.Tessera.sln -c Release
 dotnet test Kalyxo.Tessera.sln -c Release
 ```
 
-The test project is `tests/Kalyxo.Tessera.Core.Tests` (xUnit). Continuous integration runs the same
-two commands on Linux and fails if fewer tests than expected were executed.
+The xUnit test projects are `tests/Kalyxo.Tessera.Core.Tests` and `tests/Kalyxo.Tessera.Web.Tests`.
+Continuous integration runs the same two commands on Linux and fails if fewer tests than expected were
+executed.
+
+## HTTP API
+
+`src/Kalyxo.Tessera.Web` exposes part of the library over HTTP: validation, countries and currencies,
+phone numbers, payment QR codes, amounts and dates. To try it:
+
+```bash
+export TESSERA_DATA="$(mktemp -d)"
+dotnet run --project src/Kalyxo.Tessera.Web -- keys create test   # prints the access key once
+dotnet run --project src/Kalyxo.Tessera.Web                       # then open http://127.0.0.1:8800/docs
+```
+
+`/docs` describes every route and `/openapi/v1.json` is its machine-readable form. Deployment is
+described in [deploy/README.md](deploy/README.md) (in French).
 
 ## Use from another project
 
