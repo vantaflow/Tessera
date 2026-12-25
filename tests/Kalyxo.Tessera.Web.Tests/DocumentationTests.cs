@@ -84,18 +84,19 @@ public class DocumentationTests
         foreach (var (methode, chemin, doc) in serveur.Routes)
         {
             Assert.Contains(methode + " " + WebUtility.HtmlEncode(chemin) + "</code>", page);
-            Assert.Contains(WebUtility.HtmlEncode(doc.Description), page);
+            Assert.Contains(DocsPage.Text(doc.Description), page);
         }
 
         Assert.DoesNotContain("<script", page);
-        Assert.DoesNotMatch("(src|href)=\"(?!#|/openapi)", page);
+        Assert.DoesNotMatch(" (src|style|onclick)=", page);
+        Assert.DoesNotContain("<link", page);
         Assert.StartsWith("default-src 'none'", politique);
         var style = Regex.Match(page, "<style>(.*?)</style>", RegexOptions.Singleline).Groups[1].Value;
         var empreinte = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(style)));
         Assert.Contains("'sha256-" + empreinte + "'", politique);
 
         var ancres = Regex.Matches(page, "href=\"#([^\"]+)\"").Select(lien => lien.Groups[1].Value).ToList();
-        Assert.Equal(NombreDeRoutes, ancres.Distinct().Count());
+        Assert.Equal(NombreDeRoutes + 3, ancres.Distinct().Count());          // plus : contenu, premier appel, erreurs
         Assert.All(ancres, ancre => Assert.Contains("id=\"" + ancre + "\"", page));
     }
 
@@ -127,5 +128,99 @@ public class DocumentationTests
         var reponses = document["paths"]!["/v1/amounts/round"]!["post"]!["responses"]!;
         Assert.All(new[] { "400", "401", "413", "415", "429" }, code => Assert.EndsWith("ErrorResponse",
             (string?)reponses[code]!["content"]!["application/problem+json"]!["schema"]!["$ref"]));
+    }
+
+    private static async Task<(HttpResponseMessage Reponse, string Page)> Ouvrir(TestServer serveur, string adresse, string accepte = "text/html,*/*;q=0.8", string langue = "")
+    {
+        using var demande = new HttpRequestMessage(HttpMethod.Get, adresse);
+        demande.Headers.TryAddWithoutValidation("Accept", accepte);
+        if (langue.Length > 0)
+            demande.Headers.TryAddWithoutValidation("Accept-Language", langue);
+
+        var reponse = await serveur.Client.SendAsync(demande);
+        return (reponse, await reponse.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("/docs", "fr-FR,fr;q=0.9,en;q=0.8", "fr")]
+    [InlineData("/docs", "de,en;q=0.5,fr;q=0.8", "fr")]
+    [InlineData("/docs", "de", "en")]
+    [InlineData("/docs", "", "en")]
+    [InlineData("/docs?lang=en", "fr", "en")]
+    [InlineData("/docs?lang=fr", "en", "fr")]
+    [InlineData("/health?lang=<script>", "fr", "fr")]
+    public async Task Une_page_suit_la_langue_demandee_puis_celle_du_navigateur(string adresse, string langue, string attendue)
+    {
+        await using var serveur = await TestServer.StartAsync();
+
+        Assert.Contains($"<html lang=\"{attendue}\">", (await Ouvrir(serveur, adresse, langue: langue)).Page);
+    }
+
+    [Fact]
+    public async Task La_page_docs_en_francais_decrit_chaque_route()
+    {
+        await using var serveur = await TestServer.StartAsync();
+
+        var (_, page) = await Ouvrir(serveur, "/docs?lang=fr");
+
+        Assert.All(serveur.Routes, route => Assert.Contains(DocsPage.Text(route.Doc.DescriptionFr), page));
+        Assert.All(serveur.Routes, route => Assert.Contains($"id=\"{DocsPage.Anchor(route.Method, route.Pattern)}\"", page));
+    }
+
+    [Theory]
+    [InlineData("*/*")]
+    [InlineData("application/json")]
+    [InlineData("")]
+    public async Task Health_reste_en_JSON_pour_un_programme(string accepte)
+    {
+        await using var serveur = await TestServer.StartAsync();
+
+        var (reponse, page) = await Ouvrir(serveur, "/health", accepte);
+
+        Assert.Equal("application/json", reponse.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("ok", (string?)JsonNode.Parse(page)!["status"]);
+    }
+
+    [Fact]
+    public async Task Health_dit_en_clair_que_tout_marche_ou_ce_qui_est_en_panne()
+    {
+        await using var serveur = await TestServer.StartAsync();
+
+        var (reponse, page) = await Ouvrir(serveur, "/health", langue: "fr");
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        Assert.Contains("<h1>Tout fonctionne</h1>", page);
+        Assert.DoesNotContain("En panne", page);
+        Assert.Contains("no-store", reponse.Headers.CacheControl!.ToString());
+        Assert.StartsWith("default-src 'none'", reponse.Headers.GetValues("Content-Security-Policy").Single());
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        foreach (var fichier in Directory.GetFiles(serveur.Options.DataDirectory)) File.Delete(fichier);
+        (reponse, page) = await Ouvrir(serveur, "/health", langue: "fr");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, reponse.StatusCode);
+        Assert.Contains("<h1>L’API est indisponible</h1>", page);
+        Assert.Contains("En panne", page);
+        Assert.Contains("<h1>The API is unavailable</h1>", (await Ouvrir(serveur, "/health", langue: "en")).Page);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Chaque_tuile_de_l_accueil_mene_a_une_route_et_toutes_les_routes_ont_la_leur(bool francais)
+    {
+        await using var serveur = await TestServer.StartAsync();
+
+        var accueil = HomePage.Body(francais);
+
+        var tuiles = Regex.Matches(accueil, "class=\"tile[^\"]*\" href=\"[^\"#]+#([^\"]+)\"").Select(tuile => tuile.Groups[1].Value);
+        Assert.Equal(serveur.Routes.Select(route => DocsPage.Anchor(route.Method, route.Pattern)).Order(), tuiles.Order());
+        Assert.DoesNotContain(" style=", accueil);
+    }
+
+    [Fact]
+    public async Task La_racine_mene_a_la_documentation()
+    {
+        await using var serveur = await TestServer.StartAsync();
+
+        Assert.Contains("<title>Tessera API documentation</title>", await serveur.Client.GetStringAsync("/"));
     }
 }

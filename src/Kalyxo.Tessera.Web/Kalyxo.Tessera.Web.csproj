@@ -16,6 +16,10 @@
     <PackageReference Include="libphonenumber-csharp" Version="9.0.46" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="pages.css" LogicalName="pages.css" />
+  </ItemGroup>
+
   <!-- Sur le serveur, les données de langue (ICU) voyagent avec l'application -->
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64'">
     <PackageReference Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />

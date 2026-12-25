@@ -6,8 +6,11 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <!-- Le projet Web fournit l'en-tête, le style et l'accueil : une seule source pour le site et l'API -->
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\src\Kalyxo.Tessera.Core\Kalyxo.Tessera.Core.csproj" />
+    <ProjectReference Include="..\..\src\Kalyxo.Tessera.Web\Kalyxo.Tessera.Web.csproj" />
   </ItemGroup>
 
   <ItemGroup>

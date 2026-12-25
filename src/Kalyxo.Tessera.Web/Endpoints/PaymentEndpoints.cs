@@ -56,28 +56,36 @@ internal static class PaymentEndpoints
     {
         api.MapPost("/emv-qr", CreateQr).Documented<QrResponse>(new RouteDoc(
             "Create a payment QR code",
-            "EMVCo merchant-presented format. merchantAccount comes from your payment network. Leave amount out to let the payer choose. An amount more precise than its currency is refused, never rounded. Name and city are written in plain ASCII and returned as written. mode is static (can be paid several times) or dynamic (one payment); by default dynamic when there is an amount. With \"image\": true, png holds a PNG image in base64, 512 pixels wide at most.",
+            "EMVCo merchant-presented format. `merchantAccount` comes from your payment network. Leave `amount` out to let the payer choose. An amount more precise than its currency is refused, never rounded. Name and city are written in plain ASCII and returned as written. `mode` is `static` (can be paid several times) or `dynamic` (one payment); by default `dynamic` when there is an amount. With `\"image\": true`, `png` holds a PNG image in base64, 512 pixels wide at most.",
+            "Créer un QR de paiement",
+            "Format EMVCo, à présenter au payeur. `merchantAccount` vient de votre réseau de paiement. Sans `amount`, le payeur choisit le montant. Un montant plus précis que sa devise est refusé, jamais arrondi. Le nom et la ville sont écrits sans accents et rendus tels qu’écrits. `mode` vaut `static` (payable plusieurs fois) ou `dynamic` (un seul paiement) ; par défaut `dynamic` s’il y a un montant. Avec `\"image\": true`, `png` contient une image PNG en base64, de 512 pixels de large au plus.",
             "/v1/emv-qr",
             """{"merchantName":"Café Élégant","merchantCity":"Dakar","countryCode":"SN","currency":"XOF","amount":"1000","merchantAccount":{"guid":"com.example","id":"M-001"}}""",
             """{"payload": "00020101021229240011com.example0105M-001520400005303952540410005802SN5912Cafe Elegant6005Dakar630429EA", "merchantName": "Cafe Elegant", "merchantCity": "Dakar", "amount": "1000", "mode": "dynamic", "png": null}"""));
 
         api.MapPost("/emv-qr/parse", ParseQr).Documented<QrParseResponse>(new RouteDoc(
             "Read a payment QR code",
-            "Give the text of the code, not its image. reason is format, truncated, checksum or currency (unknown). When tip is not null, the payer owes more than amount: prompt asks for a tip, fixed adds value, percentage adds value percent. merchantAccount is null for a card-scheme account, and its id is null when the code does not name the merchant: do not pay without checking it. When the code has several accounts, the first one is returned. additionalData is the raw reference data (invoice number...).",
+            "Give the text of the code, not its image. `reason` is `format`, `truncated`, `checksum` or `currency` (unknown). When `tip` is not `null`, the payer owes more than `amount`: `prompt` asks for a tip, `fixed` adds `value`, `percentage` adds `value` percent. `merchantAccount` is `null` for a card-scheme account, and its `id` is `null` when the code does not name the merchant: do not pay without checking it. When the code has several accounts, the first one is returned. `additionalData` is the raw reference data (invoice number...).",
+            "Lire un QR de paiement",
+            "Donnez le texte du code, pas son image. `reason` vaut `format`, `truncated`, `checksum` ou `currency` (inconnue). Si `tip` n’est pas `null`, le payeur doit plus que `amount` : `prompt` demande un pourboire, `fixed` ajoute `value`, `percentage` ajoute `value` pour cent. `merchantAccount` est `null` pour un compte de carte, et son `id` est `null` si le code ne nomme pas le marchand : ne payez pas sans vérifier. Si le code a plusieurs comptes, le premier est rendu. `additionalData` contient la référence brute (numéro de facture...).",
             "/v1/emv-qr/parse",
             """{"payload": "00020101021229240011com.example0105M-001520400005303952540410005802SN5912Cafe Elegant6005Dakar630429EA"}""",
             """{"valid": true, "reason": null, "merchantName": "Cafe Elegant", "merchantCity": "Dakar", "countryCode": "SN", "currency": "XOF", "amount": "1000", "merchantAccount": {"guid": "com.example", "id": "M-001"}, "categoryCode": "0000", "mode": "dynamic", "tip": null, "additionalData": null}"""));
 
         api.MapPost("/amounts/round", Round).Documented<RoundResponse>(new RouteDoc(
             "Round an amount",
-            "Below 10^15, with 0 to 4 decimals; the answer always has as many as asked. Midpoints are rounded away from zero: 2.345 gives 2.35.",
+            "Below 10^15, with 0 to 4 `decimals`; the answer always has as many as asked. Midpoints are rounded away from zero: 2.345 gives 2.35.",
+            "Arrondir un montant",
+            "Moins de 10^15, avec 0 à 4 décimales ; la réponse en a toujours le nombre demandé. Au milieu, l’arrondi s’éloigne de zéro : 2.345 donne 2.35.",
             "/v1/amounts/round",
             """{"amount":"2.345","decimals":2}""",
             """{"amount":"2.35"}"""));
 
         api.MapPost("/amounts/vat", BreakDownVat).Documented<VatResponse>(new RouteDoc(
             "Compute VAT",
-            "net + vat always equals gross. The amount given is kept as it is; one more precise than decimals is refused. Set amountIncludesVat to true when the amount is the gross amount. The rate is yours: Tessera does not know the rate of a product.",
+            "`net` + `vat` always equals `gross`. The amount given is kept as it is; one more precise than `decimals` is refused. Set `amountIncludesVat` to `true` when the amount is the gross amount. The rate is yours: Tessera does not know the rate of a product.",
+            "Calculer la TVA",
+            "`net` + `vat` vaut toujours `gross`. Le montant donné est gardé tel quel ; plus précis que `decimals`, il est refusé. Mettez `amountIncludesVat` à `true` si le montant est TTC. Le taux vient de vous : Tessera ne connaît pas celui d’un produit.",
             "/v1/amounts/vat",
             """{"amount":"1000","rate":"19.25","decimals":0}""",
             """{"net":"1000","vat":"193","gross":"1193"}"""));

@@ -6,6 +6,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Kalyxo.Tessera.Core.Utilities;
 using Kalyxo.Tessera.DocGen;
+using Kalyxo.Tessera.Web;
 
 // Génère le site statique de référence du moteur Tessera.
 // Usage : dotnet run --project tools/Kalyxo.Tessera.DocGen -- <dossier de sortie> [--strict]
@@ -36,7 +37,12 @@ var types = assembly.GetExportedTypes()
 var undocumented = new List<string>();
 var searchIndex = new List<object>();
 
-Directory.CreateDirectory(output);
+var listed = Catalog.Domains.SelectMany(domain => domain.Entries).Select(entry => entry.Name).ToList();
+undocumented.AddRange(types.Select(type => type.Name).Except(listed).Select(name => name + " (absente de Catalog.cs)"));
+undocumented.AddRange(listed.Except(types.Select(type => type.Name)).Select(name => name + " (n'existe plus, à retirer de Catalog.cs)"));
+
+Directory.CreateDirectory(Path.Combine(output, "en"));
+await File.WriteAllTextAsync(Path.Combine(output, "style.css"), Layout.Style, Utf8SansBom);
 foreach (var asset in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "assets")))
 {
     File.Copy(asset, Path.Combine(output, Path.GetFileName(asset)), overwrite: true);
@@ -44,10 +50,22 @@ foreach (var asset in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, 
 
 foreach (var type in types)
 {
-    await File.WriteAllTextAsync(Path.Combine(output, FileName(type)), Page(type.Name, TypePage(type)), Utf8SansBom);
+    var body = $"<div class=\"w cols\">{Side(type.Name)}<main class=\"content\" id=\"content\">{TypePage(type)}</main></div>";
+    await Write(FileName(type), new PageHead(false, Section.Library, type.Name + " · Tessera", "reference.html", "en/reference.html"), "", body);
 }
 
-await File.WriteAllTextAsync(Path.Combine(output, "index.html"), Page("Reference", HomePage()), Utf8SansBom);
+foreach (var (french, folder, root) in new[] { (true, "", ""), (false, "en/", "../") })
+{
+    await Write(folder + "index.html",
+        new PageHead(french, Section.Services, french ? "Tessera : contrôle des données de paiement" : "Tessera: checks for payment data", root + "index.html", root + "en/index.html"),
+        root, HomePage.Body(french));
+    await Write(folder + "reference.html",
+        new PageHead(french, Section.Library, french ? "Bibliothèque .NET · Tessera" : ".NET library · Tessera", root + "reference.html", root + "en/reference.html"),
+        root, ReferencePage(french, root));
+}
+
+// Montrée par Caddy à l'adresse de l'API : ses liens doivent être complets
+await File.WriteAllTextAsync(Path.Combine(output, "arret.html"), HealthPage.Stopped(Links(Layout.Site)), Utf8SansBom);
 await File.WriteAllTextAsync(
     Path.Combine(output, "search-index.json"),
     JsonSerializer.Serialize(searchIndex, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }),
@@ -90,46 +108,65 @@ static List<MethodInfo> Methods(Type type)
         .ToList();
 }
 
-string HomePage()
+string ReferencePage(bool french, string root)
 {
-    var html = new StringBuilder();
-    html.Append("<h1>Tessera reference</h1>");
-    html.Append("<p class=\"lead\">Tessera is a .NET library of validation, reference-data and formatting utilities ");
-    html.Append("for payment and business applications, developed by Kalyxo. This reference is generated from the ");
-    html.Append($"source code of version {Encode(version)}.</p>");
-
-    html.Append("<div class=\"note\"><strong>Before you rely on it.</strong> VAT numbers are checked offline: a number can ");
-    html.Append("be well-formed and still not be assigned to a company. Business days count weekends only, not public ");
-    html.Append("holidays. Country and region names are in French. <code>CryptographyUtils</code> has not been through a ");
-    html.Append("security review: do not use it to protect secrets.</div>");
-
-    html.Append("<label class=\"search\"><span>Search a class or a method</span>");
-    html.Append("<input id=\"search\" type=\"search\" autocomplete=\"off\" placeholder=\"IsValidIban, currency, phone…\"></label>");
-    html.Append("<ul id=\"results\" class=\"results\" hidden></ul>");
-
-    html.Append("<h2>Classes</h2><ul class=\"types\">");
-    foreach (var type in types)
+    var html = new StringBuilder("<main class=\"w narrow\" id=\"content\"><div class=\"intro\"><h1>");
+    html.Append(french ? "Bibliothèque .NET" : ".NET library").Append("</h1><p class=\"lead\">");
+    html.Append(french
+        ? $"Le moteur de l’API, à utiliser directement dans un projet C#. Version {version}. Le détail des classes est en anglais."
+        : $"The engine of the API, to use directly in a C# project. Version {version}.");
+    html.Append("</p>").Append(Search(french, root)).Append("</div><div id=\"browse\">");
+    foreach (var domain in Catalog.Domains)
     {
-        var count = Methods(type).Count + type.GetProperties(Declared).Length + type.GetFields(Declared).Count(field => !field.IsSpecialName);
-        html.Append($"<li><a href=\"{FileName(type)}\"><span class=\"name\">{Encode(type.Name)}</span>");
-        html.Append($"<span class=\"count\">{count} members</span></a>");
-        html.Append($"<p>{Encode(docs.PlainSummary(DocIds.OfType(type)))}</p></li>");
+        html.Append("<section class=\"domain\"><h2>").Append(Encode(french ? domain.French : domain.English)).Append("</h2><ul>");
+        foreach (var entry in domain.Entries)
+            html.Append("<li>").Append(Layout.Link(root + entry.Name + ".html", entry.Name)).Append(Encode(french ? entry.French : entry.English)).Append("</li>");
+        html.Append("</ul></section>");
     }
 
-    html.Append("</ul>");
-    return html.ToString();
+    return html.Append("</div></main>").ToString();
+}
+
+// Le même champ partout ; search.js masque « browse » pendant une recherche
+static string Search(bool french, string root)
+{
+    return "<div class=\"find\"><label for=\"search\">" + (french ? "Chercher une classe ou une méthode" : "Search a class or a method")
+        + $"</label><input id=\"search\" type=\"search\" autocomplete=\"off\" data-root=\"{root}\" placeholder=\"{(french ? "IsValidIban, currency, phone…" : "IsValidIban, currency, phone…")}\"></div>"
+        + "<div id=\"results\" role=\"status\" hidden></div>";
+}
+
+static string Side(string current)
+{
+    var html = new StringBuilder("<nav class=\"side\" aria-label=\"Classes\">").Append(Search(false, "")).Append("<div id=\"browse\">");
+    foreach (var domain in Catalog.Domains)
+    {
+        html.Append("<h2>").Append(Encode(domain.English)).Append("</h2><ul>");
+        foreach (var entry in domain.Entries)
+            html.Append("<li>").Append(Layout.Link(entry.Name + ".html", entry.Name, " class=\"mono\"" + (entry.Name == current ? " aria-current=\"page\"" : ""))).Append("</li>");
+        html.Append("</ul>");
+    }
+
+    return html.Append("</div></nav>").ToString();
 }
 
 string TypePage(Type type)
 {
     var html = new StringBuilder();
-    html.Append("<p class=\"crumb\"><a href=\"index.html\">Reference</a> / ").Append(Encode(type.Namespace ?? "")).Append("</p>");
-    html.Append($"<h1>{Encode(type.Name)} <span class=\"kind\">{Kind(type)}</span></h1>");
+    html.Append($"<h1 class=\"mono\">{Encode(type.Name)}</h1>");
     html.Append("<p class=\"lead\">").Append(Described(docs.Summary(DocIds.OfType(type)), type.Name)).Append("</p>");
 
     var remarks = docs.Remarks(DocIds.OfType(type));
     if (remarks.Length > 0)
         html.Append("<div class=\"note\">").Append(remarks).Append("</div>");
+
+    html.Append($"<p><code>{Kind(type)}</code> in <code>{Encode(type.Namespace ?? "")}</code></p>");
+    var examples = Catalog.Examples(type.Name);
+    if (examples.Count > 0)
+    {
+        html.Append("<pre class=\"panel\" tabindex=\"0\">");
+        html.Append(string.Join("\n\n", examples.Select(example => Encode(example.Code) + ";\n<i>// " + Encode(example.Result) + "</i>")));
+        html.Append("</pre>");
+    }
 
     if (type.IsEnum)
     {
@@ -146,10 +183,9 @@ string TypePage(Type type)
 
     if (methods.Count > 0)
     {
-        html.Append("<nav class=\"toc\"><h2>Methods</h2><ul>");
-        foreach (var name in methods.Select(method => method.Name).Distinct())
-            html.Append($"<li><a href=\"#{Encode(name)}\">{Encode(name)}</a></li>");
-        html.Append("</ul></nav>");
+        html.Append("<h2>Methods</h2><p class=\"names\">");
+        html.Append(string.Join(" ", methods.Select(method => method.Name).Distinct().Select(name => Layout.Link("#" + name, name))));
+        html.Append("</p>");
     }
 
     if (fields.Count > 0)
@@ -183,13 +219,13 @@ string Member(Type type, string name, string signature, string id, ParameterInfo
     var anchor = firstOfName ? $" id=\"{Encode(name)}\"" : "";
     html.Append($"<section class=\"member\"{anchor}>");
     html.Append($"<h3><a href=\"#{Encode(name)}\">{Encode(name)}</a></h3>");
-    html.Append("<pre><code>").Append(Encode(signature)).Append("</code></pre>");
+    html.Append("<pre class=\"sig\" tabindex=\"0\"><code>").Append(Encode(signature)).Append("</code></pre>");
     html.Append("<p>").Append(Described(docs.Summary(id), type.Name + "." + name)).Append("</p>");
 
     var described = parameters.Select(parameter => (parameter.Name!, Text: docs.Param(id, parameter.Name!))).Where(p => p.Text.Length > 0).ToList();
     if (described.Count > 0)
     {
-        html.Append("<dl>");
+        html.Append("<dl class=\"kv\">");
         foreach (var (parameterName, text) in described)
             html.Append("<dt><code>").Append(Encode(parameterName)).Append("</code></dt><dd>").Append(text).Append("</dd>");
         html.Append("</dl>");
@@ -197,7 +233,7 @@ string Member(Type type, string name, string signature, string id, ParameterInfo
 
     var returns = docs.Returns(id);
     if (returns.Length > 0)
-        html.Append("<p class=\"returns\"><strong>Returns.</strong> ").Append(returns).Append("</p>");
+        html.Append("<p><strong>Returns.</strong> ").Append(returns).Append("</p>");
 
     var remarks = docs.Remarks(id);
     if (remarks.Length > 0)
@@ -211,25 +247,12 @@ string Member(Type type, string name, string signature, string id, ParameterInfo
     return html.ToString();
 }
 
-string Page(string title, string body)
+Task Write(string file, PageHead head, string root, string body)
 {
-    return $"""
-        <!doctype html>
-        <html lang="en">
-        <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{Encode(title)} · Tessera</title>
-        <meta name="description" content="Reference of the Tessera library by Kalyxo: validation, countries and currencies, phone numbers, payment QR codes, dates and amounts.">
-        <link rel="stylesheet" href="style.css">
-        <link rel="icon" href="favicon.svg" type="image/svg+xml">
-        </head>
-        <body>
-        <header class="top"><a class="brand" href="index.html">Tessera<span>by Kalyxo</span></a><span class="version">v{Encode(version)}</span></header>
-        <main>{body}</main>
-        <footer>Generated from the source code of Tessera {Encode(version)}. © Kalyxo.</footer>
-        <script src="search.js" defer></script>
-        </body>
-        </html>
-        """;
+    return File.WriteAllTextAsync(Path.Combine(output, file), Layout.Render(head, Links(root), body + $"<script src=\"{root}search.js\" defer></script>"), Utf8SansBom);
+}
+
+static string Links(string root)
+{
+    return $"<link rel=\"stylesheet\" href=\"{root}style.css\"><link rel=\"icon\" href=\"{root}favicon.svg\" type=\"image/svg+xml\">";
 }

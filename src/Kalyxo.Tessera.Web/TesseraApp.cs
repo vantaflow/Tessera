@@ -73,6 +73,7 @@ public static class TesseraApp
         app.UseRateLimiter();
         app.UseUtf8Only();
 
+        app.MapGet("/", () => Results.Redirect("/docs")).ExcludeFromDescription();
         app.MapGet("/health", Health).ExcludeFromDescription();
         app.MapOpenApiDocument();
         app.MapDocsPage();
@@ -85,9 +86,14 @@ public static class TesseraApp
         return app;
     }
 
-    private static IResult Health(Database database)
+    private static IResult Health(Database database, HttpContext context)
     {
-        return database.IsReachable()
+        var isHealthy = database.IsReachable();
+        if (HealthPage.IsAskedBy(context.Request))
+            return HealthPage.Write(context, isHealthy);
+
+        context.Response.Headers.Vary = "Accept, Accept-Language";
+        return isHealthy
             ? Results.Ok(new HealthResponse("ok", Version))
             : Problems.FromStatus(StatusCodes.Status503ServiceUnavailable);
     }

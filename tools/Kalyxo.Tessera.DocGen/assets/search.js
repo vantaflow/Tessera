@@ -6,13 +6,20 @@
     return;
   }
 
+  const browse = document.getElementById('browse');
+  const root = input.dataset.root || '';
+  const french = document.documentElement.lang === 'fr';
+  const words = french
+    ? { none: 'Rien ne correspond à « % ». Essayez un mot plus court, en anglais, comme « currency ».', failed: 'La recherche n’a pas pu se charger. Rechargez la page.' }
+    : { none: 'Nothing matches “%”. Try a shorter word, such as “currency”.', failed: 'The search could not be loaded. Reload the page.' };
+
   let index = null;
 
   function load() {
     if (index) {
       return Promise.resolve(index);
     }
-    return fetch('search-index.json')
+    return fetch(root + 'search-index.json')
       .then(function (response) { return response.json(); })
       .then(function (data) { index = data; return data; });
   }
@@ -20,7 +27,8 @@
   function item(entry) {
     const li = document.createElement('li');
     const link = document.createElement('a');
-    link.href = entry.u;
+    link.href = root + entry.u;
+    link.className = 'mono';
     link.textContent = entry.n;
     li.appendChild(link);
     if (entry.s) {
@@ -31,37 +39,36 @@
     return li;
   }
 
+  function message(text) {
+    const p = document.createElement('p');
+    p.textContent = text;
+    list.replaceChildren(p);
+  }
+
   function show(entries, query) {
-    list.replaceChildren();
-    if (!query) {
-      list.hidden = true;
-      return;
+    list.hidden = !query;
+    if (browse) {
+      browse.hidden = Boolean(query);
     }
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const parts = query.toLowerCase().split(/\s+/).filter(Boolean);
     const found = entries.filter(function (entry) {
       const text = (entry.n + ' ' + entry.s).toLowerCase();
-      return words.every(function (word) { return text.includes(word); });
+      return parts.every(function (part) { return text.includes(part); });
     }).slice(0, 30);
 
     if (found.length === 0) {
-      const empty = document.createElement('li');
-      empty.className = 'empty';
-      empty.textContent = 'No class or method matches “' + query + '”.';
-      list.appendChild(empty);
-    } else {
-      found.forEach(function (entry) { list.appendChild(item(entry)); });
+      message(words.none.replace('%', query));
+      return;
     }
-    list.hidden = false;
+    const ul = document.createElement('ul');
+    ul.className = 'results';
+    found.forEach(function (entry) { ul.appendChild(item(entry)); });
+    list.replaceChildren(ul);
   }
 
   input.addEventListener('input', function () {
-    const query = input.value.trim();
-    load().then(function (entries) { show(entries, query); }).catch(function () {
-      list.replaceChildren();
-      const failed = document.createElement('li');
-      failed.className = 'empty';
-      failed.textContent = 'The search index could not be loaded. Reload the page to try again.';
-      list.appendChild(failed);
+    load().then(function (entries) { show(entries, input.value.trim()); }).catch(function () {
+      message(words.failed);
       list.hidden = false;
     });
   });

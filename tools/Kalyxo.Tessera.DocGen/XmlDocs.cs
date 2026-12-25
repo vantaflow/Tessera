@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace Kalyxo.Tessera.DocGen;
@@ -36,8 +37,8 @@ internal sealed class XmlDocs
     /// <summary>Texte brut du résumé, pour l'index de recherche et les listes.</summary>
     public string PlainSummary(string id)
     {
-        var element = Find(id, "summary");
-        return element == null ? "" : Collapse(element.Value);
+        // Depuis la version HTML, qui écrit le nom des membres cités ; seules ses balises partent
+        return WebUtility.HtmlDecode(Regex.Replace(Html(Find(id, "summary")), "<[^>]+>", ""));
     }
 
     private XElement? Find(string id, string name) => _members.GetValueOrDefault(id)?.Element(name);

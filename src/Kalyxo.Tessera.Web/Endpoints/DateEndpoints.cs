@@ -29,21 +29,27 @@ internal static class DateEndpoints
     {
         api.MapPost("/business-days/add", Add).Documented<AddDaysResponse>(new RouteDoc(
             "Add business days",
-            "days goes from -10000 to 10000. Rest days are Saturday and Sunday unless restDays is given. Tessera does not know public holidays: give them in holidays (366 at most).",
+            "`days` goes from -10000 to 10000. Rest days are Saturday and Sunday unless `restDays` is given. Tessera does not know public `holidays`: give them in `holidays` (366 at most).",
+            "Ajouter des jours ouvrés",
+            "`days` va de -10000 à 10000. Les jours de repos sont samedi et dimanche, sauf si `restDays` est donné. Tessera ne connaît pas les jours fériés : donnez-les dans `holidays` (366 au plus).",
             "/v1/business-days/add",
             """{"date":"2026-12-24","days":1,"holidays":["2026-12-25"]}""",
             """{"date":"2026-12-28"}"""));
 
         api.MapPost("/business-days/count", Count).Documented<CountDaysResponse>(new RouteDoc(
             "Count business days",
-            "From start, included, to end, excluded. Negative when end is before start. restDays and holidays work as above.",
+            "From `start`, included, to `end`, excluded. Negative when `end` is before `start`. `restDays` and `holidays` work as above.",
+            "Compter des jours ouvrés",
+            "De `start`, compris, à `end`, non compris. Négatif si `end` est avant `start`. `restDays` et `holidays` s’utilisent comme ci-dessus.",
             "/v1/business-days/count",
             """{"start":"2026-12-21","end":"2026-12-28","holidays":["2026-12-25"]}""",
             """{"days":4}"""));
 
         api.MapPost("/time/convert", ConvertTime).Documented<ConvertTimeResponse>(new RouteDoc(
             "Convert a time to another zone",
-            "Zones are IANA names. A time skipped when clocks move forward is refused. When clocks move back, a time exists twice: the first one is used and ambiguous is true.",
+            "Zones are IANA names. A time skipped when clocks move forward is refused. When clocks move back, a time exists twice: the first one is used and `ambiguous` is `true`.",
+            "Changer une heure de fuseau",
+            "Les fuseaux portent leur nom IANA. Une heure sautée par le changement d’heure est refusée. Quand l’heure recule, elle existe deux fois : la première est prise, et `ambiguous` vaut `true`.",
             "/v1/time/convert",
             """{"dateTime":"2026-12-25T14:30:00","from":"Europe/Paris","to":"Asia/Kolkata"}""",
             """{"dateTime":"2026-12-25T19:00:00","offset":"+05:30","utc":"2026-12-25T13:30:00Z","ambiguous":false}"""));
