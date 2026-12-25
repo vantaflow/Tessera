@@ -13,6 +13,8 @@ Le service tourne sur le serveur, derrière Caddy, sous l'utilisateur `tessera`.
 
 Une version qui ne répond pas est retirée d'elle-même, et la précédente reprend. La base est copiée avant chaque bascule et
 chaque nuit à 3 h 30 (UTC), dans `/var/lib/tessera/copies` ; 14 copies de chaque sorte sont gardées, **sur le même disque**.
+La copie de la nuit part ensuite chiffrée hors du serveur (`tessera-dehors`, 30 copies gardées), et l'adresse publique est
+appelée toutes les deux minutes (`tessera-veille`) : une alerte part après trois échecs, une autre au retour.
 
 Restaurer une copie : la marche à suivre est en tête de `copier-base.sh`. **Les clés révoquées depuis cette copie
 redeviennent actives** : les révoquer de nouveau.
@@ -28,3 +30,16 @@ relever `global.json`, puis déployer.
    `systemctl enable tessera tessera-copie.timer`.
 4. `deploy/deployer.sh`, puis `systemctl start tessera-copie.timer`.
 5. Ajouter `Caddyfile.tessera` au Caddyfile, après copie ; `caddy validate`, puis `systemctl reload caddy`.
+
+## Copie hors du serveur et alertes
+
+Il faut un dépôt rclone chiffré (`rclone crypt`), réglé pour root, et une commande qui envoie une alerte
+(`<titre> <priorité> <étiquette> <message>`).
+
+1. Copier `copier-dehors.sh` et `surveiller.sh` dans `/opt/tessera/outils`, et les quatre unités `tessera-dehors.*` et
+   `tessera-veille.*` dans `/etc/systemd/system`.
+2. Régler par des fichiers propres au serveur : `TESSERA_DEHORS` dans `tessera-dehors.service.d/serveur.conf`,
+   `TESSERA_ALERTE` dans `tessera-veille.service.d/serveur.conf`, et `OnFailure=` pour `tessera-copie` et `tessera-dehors`.
+3. `systemctl daemon-reload`, puis `systemctl enable --now tessera-dehors.timer tessera-veille.timer`.
+
+La surveillance tourne sur le même serveur : elle ne voit pas une panne du serveur entier.
