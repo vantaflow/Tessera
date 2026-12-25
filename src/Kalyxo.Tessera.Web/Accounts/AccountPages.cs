@@ -199,14 +199,14 @@ public sealed class AccountPages(bool french)
             ? [
                 ("Ce que nous gardons", "Votre adresse e-mail, le nom et l’empreinte de vos clés, et le nombre d’appels de chaque mois, pendant 13 mois. Le journal du serveur garde l’heure de chaque appel et les premiers caractères de la clé, jamais les valeurs que vous envoyez. Une adresse qui demande un lien sans ouvrir de compte est effacée dans l’heure qui suit l’expiration du lien."),
                 ("Pourquoi", "Pour vous connecter et compter vos appels. Rien n’est vendu, ni utilisé pour de la publicité."),
-                ("Qui y a accès", "Kalyxo, sur un serveur loué chez OVH. Resend envoie nos e-mails et reçoit donc votre adresse. Des sauvegardes chiffrées sont gardées chez Google, qui ne peut pas les lire."),
+                ("Qui y a accès", "Kalyxo, sur un serveur loué chez OVH, en France. Resend envoie nos e-mails et reçoit donc votre adresse. Des sauvegardes chiffrées sont gardées chez Google, qui ne peut pas les lire."),
                 ("Combien de temps", "Tant que votre compte existe. Quand vous le supprimez, votre adresse est effacée aussitôt, et dans les 30 jours des sauvegardes. Une empreinte illisible garde le nombre d’appels jusqu’à la fin du mois, et la trace d’une suspension s’il y en a une. Resend garde la trace de ses envois selon ses propres règles."),
                 ("Cookies", "Deux. L’un vous garde connecté pendant 30 jours. L’autre, pendant un an, reconnaît cet appareil quand vous demandez un lien. Aucun suivi."),
               ]
             : [
                 ("What we keep", "Your email address, the name and fingerprint of your keys, and the number of calls of each month, for 13 months. The server log keeps the time of each call and the first characters of the key, never the values you send. An address that asks for a link without opening an account is erased within an hour after the link expires."),
                 ("Why", "To sign you in and to count your calls. Nothing is sold, or used for advertising."),
-                ("Who has access", "Kalyxo, on a server rented from OVH. Resend sends our emails and therefore receives your address. Encrypted backups are kept at Google, which cannot read them."),
+                ("Who has access", "Kalyxo, on a server rented from OVH, in France. Resend sends our emails and therefore receives your address. Encrypted backups are kept at Google, which cannot read them."),
                 ("For how long", "As long as your account exists. When you delete it, your address is erased at once, and within 30 days from the backups. An unreadable fingerprint keeps the number of calls until the end of the month, and the record of a suspension if there is one. Resend keeps a record of what it sends under its own rules."),
                 ("Cookies", "Two. One keeps you signed in for 30 days. The other, for a year, recognises this device when you ask for a link. No tracking."),
               ];
