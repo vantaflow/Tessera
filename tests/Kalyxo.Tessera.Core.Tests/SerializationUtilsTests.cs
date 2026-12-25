@@ -155,4 +155,27 @@ public class SerializationUtilsTests
         Assert.False(SerializationUtils.IsValidJson(json));
         Assert.Throws<JsonException>(() => SerializationUtils.FromJson<Article>(json));
     }
+
+    [Fact]
+    public void CreateJsonOptions_applique_chaque_option_d_ecriture()
+    {
+        var valeur = new { MonNom = "Test", Absent = (string?)null, Jour = DayOfWeek.Monday };
+
+        var parDefaut = SerializationUtils.ToJson(valeur, SerializationUtils.CreateJsonOptions());
+        var sansRien = SerializationUtils.ToJson(valeur, SerializationUtils.CreateJsonOptions(
+            writeIndented: false, camelCase: false, ignoreNullValues: false, includeEnumStringConverter: false));
+
+        Assert.Equal(
+            "{\n  \"monNom\": \"Test\",\n  \"jour\": \"Monday\"\n}",
+            parDefaut.Replace("\r\n", "\n"));
+        Assert.Equal("{\"MonNom\":\"Test\",\"Absent\":null,\"Jour\":1}", sansRien);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void IsValidJson_refuse_un_texte_vide(string json)
+    {
+        Assert.False(SerializationUtils.IsValidJson(json));
+    }
 }

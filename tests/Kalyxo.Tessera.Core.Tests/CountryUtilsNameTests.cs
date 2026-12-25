@@ -107,11 +107,30 @@ public class CountryUtilsNameTests
     }
 
     [Theory]
-    [InlineData("Gha", "GH")]        // début de « Ghana », avant le milieu de « Afghanistan »
-    [InlineData("Rus", "RU")]        // début de « Russie », avant la fin de « Bélarus »
+    // La table est parcourue dans son ordre d'écriture : ces textes figurent plus tôt au milieu d'un autre nom.
+    [InlineData("Ita", "IT")]        // « Italie », et non « Mauritanie »
+    [InlineData("Équa", "EC")]       // « Équateur », et non « Guinée Équatoriale »
     [InlineData("Bissau", "GW")]     // aucun nom ne commence ainsi : le contenu suffit
     public void GetCountryByName_prefere_le_debut_d_un_nom_puis_son_contenu(string texte, string iso2)
     {
         Assert.Equal(iso2, CountryUtils.GetCountryByName(texte)?.Iso2);
+    }
+
+    [Theory]
+    [InlineData("Malia", null)]              // « Mali » suivi d'une lettre : pas un mot entier
+    [InlineData("Malia et Mali", "ML")]      // la première occurrence est écartée, la seconde est bonne
+    [InlineData("le Somali et le Mali", "ML")]
+    public void GetCountryByName_cherche_un_mot_entier_dans_un_texte_plus_long(string texte, string? iso2)
+    {
+        Assert.Equal(iso2, CountryUtils.GetCountryByName(texte)?.Iso2);
+    }
+
+    [Fact]
+    public void GetCountryByName_cherche_un_texte_de_100_caracteres_mais_pas_de_101()
+    {
+        var cent = "Mali " + new string('x', 95);
+
+        Assert.Equal("ML", CountryUtils.GetCountryByName(cent)?.Iso2);
+        Assert.Null(CountryUtils.GetCountryByName(cent + "x"));
     }
 }

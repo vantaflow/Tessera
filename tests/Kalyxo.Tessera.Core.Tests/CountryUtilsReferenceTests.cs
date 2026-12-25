@@ -312,4 +312,12 @@ public class CountryUtilsReferenceTests
 
         Assert.True(ecarts.Count == 0, string.Join(" ; ", ecarts));
     }
+
+    [Fact]
+    public void GetCountriesByRegion_rend_les_pays_par_ordre_de_nom()
+    {
+        var noms = CountryUtils.GetCountriesByRegion("Asie centrale").Select(pays => pays.Name);
+
+        Assert.Equal(new[] { "Kazakhstan", "Kirghizistan", "Ouzbékistan", "Tadjikistan", "Turkménistan" }, noms);
+    }
 }
