@@ -63,14 +63,16 @@ public sealed class AccountStore(Database database, TimeProvider clock)
     }
 
     /// <summary>Crée un lien de connexion. Le jeton n'est rendu qu'ici.</summary>
-    public string CreateLink(string email)
+    /// <param name="email">Adresse, déjà normalisée.</param>
+    /// <param name="canCreate">Faux : seulement si l'adresse a un compte.</param>
+    /// <returns>Null si l'adresse n'a pas droit à un lien.</returns>
+    public string? CreateLink(string email, bool canCreate = false)
     {
         var token = NewToken();
         using var connection = database.Open();
-        using var command = Command(connection, null, "INSERT INTO login_links (hash, email, expires_at) VALUES ($hash, $email, $expires);",
-            ("$hash", Hash(token)), ("$email", email), ("$expires", Seconds(clock.GetUtcNow() + LinkLifetime)));
-        command.ExecuteNonQuery();
-        return token;
+        using var command = Command(connection, null, "INSERT INTO login_links (hash, email, expires_at) SELECT $hash, $email, $expires WHERE $open OR EXISTS (SELECT 1 FROM accounts WHERE email = $email);",
+            ("$hash", Hash(token)), ("$email", email), ("$expires", Seconds(clock.GetUtcNow() + LinkLifetime)), ("$open", canCreate));
+        return command.ExecuteNonQuery() == 1 ? token : null;
     }
 
     /// <summary>Adresse d'un lien encore bon, sans le consommer : un antivirus ouvre les liens avant leur destinataire.</summary>
@@ -93,7 +95,8 @@ public sealed class AccountStore(Database database, TimeProvider clock)
     /// <returns>Le jeton de session, ou null.</returns>
     public string? UseLink(string? token, bool canCreate)
     {
-        if (!IsToken(token))
+        // Lu d'abord : un jeton inventé ne doit pas prendre le verrou d'écriture, que chaque appel de l'API attend aussi
+        if (PeekLink(token) == null)
             return null;
 
         var now = clock.GetUtcNow();
@@ -187,7 +190,7 @@ public sealed class AccountStore(Database database, TimeProvider clock)
 
     /// <summary>
     /// Supprime un compte, ses clés, ses sessions et ses liens. Le nombre d'appels du mois reste sous une empreinte
-    /// illisible : recréer son compte ne remet pas le compteur à zéro.
+    /// illisible, avec la limite : recréer son compte ne remet pas le compteur à zéro et ne lève pas une suspension.
     /// </summary>
     public bool Delete(long id)
     {
@@ -201,6 +204,7 @@ public sealed class AccountStore(Database database, TimeProvider clock)
         using var transaction = connection.BeginTransaction(deferred: false);
         Remove(connection, transaction, account);
         transaction.Commit();
+        EmptyJournal(connection);
         return true;
     }
 
@@ -219,6 +223,7 @@ public sealed class AccountStore(Database database, TimeProvider clock)
             Remove(connection, transaction, account);
 
         transaction.Commit();
+        EmptyJournal(connection);
         return back.Count;
     }
 
@@ -230,9 +235,17 @@ public sealed class AccountStore(Database database, TimeProvider clock)
         using var command = Command(connection, null, """
             DELETE FROM login_links WHERE expires_at <= $now;
             DELETE FROM sessions WHERE expires_at <= $now;
-            DELETE FROM past_usage WHERE month < $month;
+            DELETE FROM past_accounts WHERE month < $month AND monthly_limit > 0;
             DELETE FROM usage WHERE month < $old;
             """, ("$now", Seconds(now)), ("$month", Month(now)), ("$old", Month(now.AddMonths(-13))));
+        command.ExecuteNonQuery();
+        EmptyJournal(connection);
+    }
+
+    // Le journal d'écriture (-wal) garde les anciennes pages, donc une adresse supprimée, tant qu'il n'est pas vidé
+    private static void EmptyJournal(SqliteConnection connection)
+    {
+        using var command = Command(connection, null, "PRAGMA wal_checkpoint(TRUNCATE);");
         command.ExecuteNonQuery();
     }
 
@@ -246,14 +259,17 @@ public sealed class AccountStore(Database database, TimeProvider clock)
     {
         var now = clock.GetUtcNow();
         using var insert = Command(connection, transaction,
-            "INSERT INTO accounts (email, created_at, monthly_limit) VALUES ($email, $now, $limit) ON CONFLICT (email) DO NOTHING;",
-            ("$email", email), ("$now", ApiKeys.Text(now)), ("$limit", monthlyLimit));
+            """
+            INSERT INTO accounts (email, created_at, monthly_limit)
+            VALUES ($email, $now, COALESCE((SELECT monthly_limit FROM past_accounts WHERE email_hash = $hash), $limit)) ON CONFLICT (email) DO NOTHING;
+            """,
+            ("$email", email), ("$now", ApiKeys.Text(now)), ("$limit", monthlyLimit), ("$hash", EmailHash(email)));
         if (insert.ExecuteNonQuery() == 0)
             return false;
 
         using var usage = Command(connection, transaction, """
             INSERT INTO usage (account_id, month, calls)
-            SELECT a.id, p.month, p.calls FROM accounts a JOIN past_usage p ON p.email_hash = $hash AND p.month = $month WHERE a.email = $email;
+            SELECT a.id, p.month, p.calls FROM accounts a JOIN past_accounts p ON p.email_hash = $hash AND p.month = $month WHERE a.email = $email;
             """, ("$hash", EmailHash(email)), ("$month", Month(now)), ("$email", email));
         usage.ExecuteNonQuery();
         return true;
@@ -262,8 +278,9 @@ public sealed class AccountStore(Database database, TimeProvider clock)
     private void Remove(SqliteConnection connection, SqliteTransaction transaction, Account account)
     {
         using var command = Command(connection, transaction, """
-            INSERT INTO past_usage (email_hash, month, calls) SELECT $hash, month, calls FROM usage WHERE account_id = $id AND month = $month
-                ON CONFLICT (email_hash, month) DO UPDATE SET calls = MAX(calls, excluded.calls);
+            INSERT INTO past_accounts (email_hash, month, calls, monthly_limit)
+                SELECT $hash, $month, COALESCE((SELECT calls FROM usage WHERE account_id = $id AND month = $month), 0), monthly_limit FROM accounts WHERE id = $id
+                ON CONFLICT (email_hash) DO UPDATE SET month = excluded.month, calls = excluded.calls, monthly_limit = excluded.monthly_limit;
             DELETE FROM api_keys WHERE account_id = $id;
             DELETE FROM login_links WHERE email = $email;
             DELETE FROM accounts WHERE id = $id;

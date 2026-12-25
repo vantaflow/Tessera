@@ -40,16 +40,16 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
     public const int PerDay = 100;
     public const int ReservedForAccounts = 30;
 
-    private static readonly TimeSpan OutageMemory = TimeSpan.FromMinutes(5);
-
     private readonly System.Threading.Channels.Channel<(string Email, bool French)> _queue =
         System.Threading.Channels.Channel.CreateBounded<(string, bool)>(200);
     private DateOnly _day;
     private int _sentToday;
-    private DateTimeOffset? _failedAt;
 
-    /// <summary>Faux si personne ne peut recevoir de lien : le dire à tous ne révèle rien.</summary>
-    public bool IsAvailable => sender.IsConfigured && !(_failedAt is { } failed && clock.GetUtcNow() - failed < OutageMemory);
+    /// <summary>
+    /// Faux si l'envoi n'est pas réglé. Un envoi raté, lui, ne se dit pas : inscriptions fermées, seul un compte existant
+    /// en déclenche un, et l'écran révélerait donc ce compte. Il va au journal, que la surveillance lit.
+    /// </summary>
+    public bool IsAvailable => sender.IsConfigured;
 
     /// <returns>Faux si la file est pleine.</returns>
     public bool Enqueue(string email, bool french) => _queue.Writer.TryWrite((email, french));
@@ -64,7 +64,6 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
-                _failedAt = clock.GetUtcNow();
                 LogFailure(logger, exception.GetType().Name);
             }
         }
@@ -76,7 +75,11 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
         if ((!isKnown && !options.SignupsOpen) || !HasBudget(isKnown))
             return;
 
-        var link = $"{options.PublicUrl}/compte/connexion?lang={(french ? "fr" : "en")}&jeton={accounts.CreateLink(email)}";
+        // Le compte peut avoir été supprimé à l'instant : son adresse ne doit pas revenir dans la base
+        if (accounts.CreateLink(email, options.SignupsOpen) is not { } token)
+            return;
+
+        var link = $"{options.PublicUrl}/compte/connexion?lang={(french ? "fr" : "en")}&jeton={token}";
         var message = AccountMail.Link(email, link, french);
         var id = Guid.NewGuid().ToString();
         var attempt = 0;
@@ -86,7 +89,6 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
             var status = await sender.Send(message, id, stop);
             if (status is >= 200 and < 300)
             {
-                _failedAt = null;
                 LogSent(logger);
                 return;
             }
@@ -95,8 +97,6 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
             var isOutage = status is 401 or 403 or 429 or >= 500;
             if (!isOutage || attempt == 3)
             {
-                if (isOutage)
-                    _failedAt = clock.GetUtcNow();
                 LogFailure(logger, status.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 return;
             }

@@ -14,7 +14,9 @@ jeton=JETONSECRETxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 mkdir "$essai/site"
 echo '<h1>arrêt</h1>' > "$essai/site/arret.html"
 {
-  printf '{\n\tadmin off\n\tauto_https off\n\timport %s\n}\n' "$depot/deploy/caddy-journal.caddy"
+  printf '{\n\tadmin off\n\tauto_https off\n}\n'
+  # Témoin, sans page d'erreur : il prouve que ce journal écrirait bien l'adresse et le lien
+  printf ':8892 {\n\treverse_proxy 127.0.0.1:8894\n}\n'
   sed -e 's|^api.kalyxo.cc {|:8895 {|' -e 's|127.0.0.1:8800|127.0.0.1:8894|' -e "s|/srv/www-tessera|$essai/site|" "$depot/deploy/Caddyfile.tessera"
 } > "$essai/Caddyfile"
 
@@ -32,8 +34,10 @@ curl --silent --max-time 20 -X POST -H "Referer: $adresse/compte/connexion?jeton
 wait "$page" "$!"
 verifier "un visiteur voit la page d'arrêt" grep -q "arrêt" "$essai/page"
 verifier "un programme reçoit l'erreur en JSON" grep -q '"code":"unavailable"' "$essai/json"
-verifier "la panne est bien au journal" grep -q "connexion" "$essai/journal"
-verifier "le jeton n'y est pas" absent "$jeton"
+verifier "le jeton n'est pas au journal" absent "$jeton"
+verifier "l'adresse IP non plus" absent '"remote_ip"'
+curl --silent --max-time 10 --output /dev/null "http://127.0.0.1:8892/compte/connexion?jeton=TEMOIN" || true
+verifier "le site témoin, lui, écrit tout" grep -q 'remote_ip.*jeton=TEMOIN' "$essai/journal"
 
 # Le service revient pendant l'attente : l'appel aboutit
 curl --silent --max-time 20 "$adresse/" --output /dev/null --write-out '%{http_code}' > "$essai/code" &

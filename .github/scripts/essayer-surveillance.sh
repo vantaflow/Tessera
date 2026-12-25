@@ -15,6 +15,7 @@ cat > "$essai/bin/rclone" <<'FIN'
 #!/usr/bin/env bash
 nom=""; for ((i = 1; i <= $#; i++)); do [ "${!i}" = "--include" ] && { j=$((i + 1)); nom="${!j#/}"; }; done
 case "$1" in
+  copyto) cp "$2" "$LOIN/$(basename "$3")" ;;
   copy) [ -n "${PANNE:-}" ] || cp "$2/$nom" "$LOIN/" ;;
   cryptcheck) [ -n "${PANNE:-}" ] || cmp -s "$2/$nom" "$LOIN/$nom" ;;
   lsf) ls "$LOIN" ;;
@@ -26,6 +27,11 @@ cat > "$essai/bin/curl" <<'FIN'
 #!/usr/bin/env bash
 [ -f "$STATE_DIRECTORY/../en-panne" ] && exit 22
 echo '{"status":"ok","version":"1"}'
+FIN
+cat > "$essai/bin/journalctl" <<'FIN'
+#!/usr/bin/env bash
+[ -f "$STATE_DIRECTORY/../envoi-rate" ] && echo "Lien de connexion non envoyé : 401"
+exit 0
 FIN
 cat > "$essai/bin/alerter" <<'FIN'
 #!/usr/bin/env bash
@@ -49,9 +55,11 @@ verifier "une vieille copie est refusée" non envoyer
 for i in $(seq 10 45); do echo "$i" > "$LOIN/comptes-202101${i}T000000Z-1.db"; done
 echo autre > "$LOIN/notes.txt"
 echo deux > "$essai/donnees/copies/comptes-20261225T000000Z-1.db"
+echo "1 2026-12-25" > "$essai/donnees/comptes-supprimes.txt"
 verifier "la copie du jour part" envoyer
+verifier "la liste des comptes supprimés aussi" test -f "$LOIN/comptes-supprimes.txt"
 verifier "elle est arrivée" test -f "$LOIN/comptes-20261225T000000Z-1.db"
-verifier "30 copies au plus" test "$(find "$LOIN" -name 'comptes-*' | wc -l | tr -d ' ')" = 30
+verifier "30 copies au plus" test "$(find "$LOIN" -name 'comptes-*.db' | wc -l | tr -d ' ')" = 30
 verifier "le reste n'est pas touché" test -f "$LOIN/notes.txt"
 rm "$LOIN/comptes-20261225T000000Z-1.db"
 verifier "un envoi qui ne fait rien est un échec" non env PANNE=1 bash "$depot/deploy/copier-dehors.sh" "$essai/donnees"
@@ -73,4 +81,7 @@ veiller
 verifier "le retour est annoncé" grep -q "de nouveau en service" "$ALERTES"
 veiller
 verifier "une seule fois" test "$(alertes)" = 2
+touch "$essai/envoi-rate"
+veiller; veiller
+verifier "un lien non envoyé prévient une fois" test "$(grep -c "non envoyés" "$ALERTES")" = 1
 echo "Copie hors du serveur et surveillance : tout est passé."

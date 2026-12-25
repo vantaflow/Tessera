@@ -42,7 +42,7 @@ public sealed class Database
             calls INTEGER NOT NULL,
             PRIMARY KEY (account_id, month)
         );
-        CREATE TABLE past_usage (email_hash BLOB NOT NULL, month TEXT NOT NULL, calls INTEGER NOT NULL, PRIMARY KEY (email_hash, month));
+        CREATE TABLE past_accounts (email_hash BLOB PRIMARY KEY, month TEXT NOT NULL, calls INTEGER NOT NULL, monthly_limit INTEGER NOT NULL);
         ALTER TABLE api_keys ADD COLUMN account_id INTEGER REFERENCES accounts(id);
         ALTER TABLE api_keys ADD COLUMN form TEXT;
         CREATE INDEX api_keys_account ON api_keys(account_id);

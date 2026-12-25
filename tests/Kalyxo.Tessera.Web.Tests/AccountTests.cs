@@ -32,7 +32,7 @@ public class AccountTests
         if (serveur.Accounts.Find(adresse) == null)
             serveur.Accounts.Create(adresse);
         var navigateur = serveur.Browser();
-        var reponse = await navigateur.PostAsync("/compte/connexion", Formulaire(("jeton", serveur.Accounts.CreateLink(adresse))));
+        var reponse = await navigateur.PostAsync("/compte/connexion", Formulaire(("jeton", serveur.Accounts.CreateLink(adresse)!)));
         Assert.Equal(HttpStatusCode.SeeOther, reponse.StatusCode);
         return navigateur;
     }
@@ -110,7 +110,7 @@ public class AccountTests
         await using var serveur = await TestServer.StartAsync();
         for (var tour = 0; tour < 10; tour++)
         {
-            var jeton = serveur.Accounts.CreateLink(Awa);
+            var jeton = serveur.Accounts.CreateLink(Awa, true);
             var sessions = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => serveur.Accounts.UseLink(jeton, true))));
             Assert.Single(sessions, session => session != null);
         }
@@ -122,7 +122,7 @@ public class AccountTests
     public async Task Un_lien_ou_une_session_perimes_ou_inconnus_ne_valent_rien()
     {
         await using var serveur = await TestServer.StartAsync();
-        var jeton = serveur.Accounts.CreateLink(Awa);
+        var jeton = serveur.Accounts.CreateLink(Awa, true);
         serveur.Clock.Ahead = TimeSpan.FromMinutes(14);
         Assert.Equal(Awa, serveur.Accounts.PeekLink(jeton));
         serveur.Clock.Ahead = TimeSpan.FromMinutes(15);
@@ -134,7 +134,7 @@ public class AccountTests
             Assert.Null(serveur.Accounts.FindBySession(faux));
         }
 
-        var session = serveur.Accounts.UseLink(serveur.Accounts.CreateLink(Awa), true);
+        var session = serveur.Accounts.UseLink(serveur.Accounts.CreateLink(Awa, true), true);
         Assert.Equal(Awa, serveur.Accounts.FindBySession(session)?.Email);
         serveur.Clock.Ahead += TimeSpan.FromDays(30);
         Assert.Null(serveur.Accounts.FindBySession(session));
@@ -174,7 +174,8 @@ public class AccountTests
     public async Task Inscriptions_fermees_un_lien_d_avant_ne_cree_pas_de_compte()
     {
         await using var serveur = await TestServer.StartAsync(options: options => options with { SignupsOpen = false });
-        var avant = serveur.Accounts.CreateLink(Bob);
+        Assert.Null(serveur.Accounts.CreateLink(Bob));
+        var avant = serveur.Accounts.CreateLink(Bob, true)!;
 
         Assert.Contains("inscriptions ne sont pas ouvertes", (await Lire(serveur.Browser().GetAsync("/compte"))).Page);
         Assert.Equal(HttpStatusCode.Gone, (await serveur.Browser().PostAsync("/compte/connexion", Formulaire(("jeton", avant)))).StatusCode);
@@ -210,26 +211,61 @@ public class AccountTests
         Assert.Equal("demain@exemple.com", (await serveur.Mail.Wait(LinkMailer.PerDay - LinkMailer.ReservedForAccounts + 2)).To);
     }
 
-    [Fact]
-    public async Task Une_panne_d_envoi_est_dite_a_tous_puis_oubliee()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Une_panne_d_envoi_ne_revele_pas_un_compte_et_va_au_journal(bool ouvertes)
     {
-        await using var serveur = await TestServer.StartAsync();
+        await using var serveur = await TestServer.StartAsync(options: options => options with { SignupsOpen = ouvertes });
+        serveur.Accounts.Create(Awa);
         serveur.Mail.Status = 401;
         await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Awa)));
-        for (var i = 0; i < 400 && serveur.Mail.Attempts < 3; i++)
+        for (var i = 0; i < 400 && !serveur.Logs.Contains("non envoyé"); i++)
             await Task.Delay(25);
-        await Task.Delay(100);
 
+        Assert.Equal(3, serveur.Mail.Attempts);
+        Assert.Contains("Lien de connexion non envoyé : 401", serveur.Logs);
+        Assert.Equal(HttpStatusCode.OK, (await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Bob)))).StatusCode);
+
+        // Rien n'est réglé : personne ne peut recevoir de lien, le dire à tous n'apprend rien
+        serveur.Mail.IsConfigured = false;
         var (statut, page) = await Lire(serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Bob))));
         Assert.Equal(HttpStatusCode.ServiceUnavailable, statut);
         Assert.Contains("La connexion est indisponible", page);
+    }
 
-        serveur.Mail.Status = 200;
-        serveur.Clock.Ahead = TimeSpan.FromMinutes(6);
-        Assert.Equal(HttpStatusCode.OK, (await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Bob)))).StatusCode);
-        await serveur.Mail.Wait();
-        serveur.Mail.IsConfigured = false;
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Bob)))).StatusCode);
+    [Fact]
+    public async Task Un_inconnu_ne_peut_ni_bloquer_un_client_ni_vider_la_reserve_du_jour()
+    {
+        await using var serveur = await TestServer.StartAsync(options: options => options with { SignupsOpen = false });
+        serveur.Accounts.Create(Awa);
+        var limites = new RequestLimits(serveur.Clock);
+
+        for (var i = 0; i < 3; i++)
+            Assert.True(limites.Allow(Awa, "pirate"));
+        Assert.False(limites.Allow(Awa, "pirate"));
+        Assert.True(limites.Allow(Awa, "chez Awa"));
+        var acceptees = Enumerable.Range(0, 200).Count(i => limites.Allow(Awa, "relais " + i));
+        Assert.Equal(RequestLimits.PerEmailAndDay - 4, acceptees);
+        serveur.Clock.Ahead = TimeSpan.FromHours(23);
+        Assert.False(limites.Allow(Awa, "encore"));
+        serveur.Clock.Ahead = TimeSpan.FromHours(25);
+        Assert.True(limites.Allow(Awa, "encore"));
+    }
+
+    [Fact]
+    public async Task Supprimer_son_compte_ne_leve_pas_une_suspension()
+    {
+        await using var serveur = await TestServer.StartAsync();
+        serveur.Accounts.Create(Awa);
+        serveur.Accounts.SetLimit(1, 0);
+        serveur.Accounts.Delete(1);
+        serveur.Clock.Ahead = TimeSpan.FromDays(400);
+        serveur.Accounts.Clean();
+
+        serveur.Accounts.UseLink(serveur.Accounts.CreateLink(Awa, true), true);
+
+        Assert.Equal(0, serveur.Accounts.Find(Awa)!.MonthlyLimit);
     }
 
     [Fact]
@@ -364,7 +400,7 @@ public class AccountTests
     {
         await using var serveur = await TestServer.StartAsync();
         serveur.Accounts.Create(Awa);
-        var jeton = serveur.Accounts.CreateLink(Awa);
+        var jeton = serveur.Accounts.CreateLink(Awa)!;
         var ailleurs = serveur.Browser(origine);
 
         foreach (var route in new[] { "lien", "connexion", "cles", "cles/1/revoquer", "supprimer", "deconnexion" })
@@ -441,15 +477,8 @@ public class AccountTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await Appeler(serveur.ClientWith(cle))).StatusCode);
         Assert.Contains("Recevoir un lien", (await Lire(navigateur.GetAsync("/compte"))).Page);
         Assert.Empty(serveur.Keys.List());
-        using (var connexion = new Database(serveur.Options.DataDirectory).Open())
-        using (var commande = connexion.CreateCommand())
-        {
-            commande.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
-            await commande.ExecuteNonQueryAsync();
-        }
-
-        SqliteConnection.ClearAllPools();
-        foreach (var fichier in Directory.GetFiles(serveur.Options.DataDirectory))
+        // Sans fermer la base ni vider son journal soi-même : c'est au service de le faire
+        foreach (var fichier in Directory.GetFiles(serveur.Options.DataDirectory).Where(fichier => !fichier.EndsWith("-shm", StringComparison.Ordinal)))
         {
             await using var flux = new FileStream(fichier, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var lecteur = new StreamReader(flux, Encoding.Latin1);
@@ -596,9 +625,16 @@ public class AccountTests
             return (KeyCommands.Run(["accounts", .. args], serveur.Options, false, sortie, sortie), sortie.ToString());
         }
 
-        Assert.Equal("Compte 1 créé, 1000 appels par mois.", Commande("create", "Awa@exemple.com").Texte.Trim());
-        Assert.Equal(2, Commande("create", Awa).Code);
-        Assert.Equal(2, Commande("create", "awa").Code);
+        (int Code, string Texte) Creer(string adresse)
+        {
+            var sortie = new StringWriter();
+            return (KeyCommands.Run(["accounts", "create"], serveur.Options, false, sortie, sortie, new StringReader(adresse + "\n")), sortie.ToString());
+        }
+
+        Assert.EndsWith("Compte 1 créé, 1000 appels par mois.", Creer("Awa@exemple.com").Texte.Trim());
+        Assert.Equal(2, Creer(Awa).Code);
+        Assert.Equal(2, Creer("awa").Code);
+        Assert.Equal(2, Commande("create", Bob).Code);          // une adresse en argument irait dans le journal de sudo
         Assert.Equal(0, Commande("set-limit", "1", "50").Code);
         Assert.Contains(Awa + "\t0 / 50", Commande("list").Texte);
         var lien = Commande("link", "1").Texte;

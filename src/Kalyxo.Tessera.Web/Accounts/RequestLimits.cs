@@ -4,16 +4,19 @@ using System.Net.Sockets;
 namespace Kalyxo.Tessera.Web.Accounts;
 
 /// <summary>
-/// Demandes de lien, comptées en mémoire : trois par heure pour une adresse, dix pour une origine. Rien n'est écrit, et
+/// Demandes de lien, comptées en mémoire : par heure, trois d'une origine pour une adresse et dix d'une origine ; par jour, dix
+/// pour une adresse, d'où qu'elles viennent, pour que personne ne vide la réserve du jour ni n'inonde quelqu'un. Rien n'est écrit, et
 /// une adresse sans compte est comptée comme les autres : la réponse ne dit pas si elle existe.
 /// </summary>
 public sealed class RequestLimits(TimeProvider clock)
 {
-    public const int PerEmail = 3;
+    public const int PerEmailAndOrigin = 3;
+    public const int PerEmailAndDay = 10;
     public const int PerOrigin = 10;
 
     private const int MaxEntries = 20_000;
-    private static readonly TimeSpan Window = TimeSpan.FromHours(1);
+    private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
+    private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
     private readonly Dictionary<string, Queue<DateTimeOffset>> _seen = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
@@ -26,13 +29,15 @@ public sealed class RequestLimits(TimeProvider clock)
             if (_seen.Count > MaxEntries)
                 Forget(now);
 
-            var byEmail = Recent("e " + email, now);
-            var byOrigin = Recent("o " + origin, now);
-            if (byEmail.Count >= PerEmail || byOrigin.Count >= PerOrigin || _seen.Count > MaxEntries)
+            var byPair = Recent($"p {email} {origin}", now, Hour);
+            var byOrigin = Recent("o " + origin, now, Hour);
+            var byEmail = Recent("e " + email, now, Day);
+            if (byPair.Count >= PerEmailAndOrigin || byOrigin.Count >= PerOrigin || byEmail.Count >= PerEmailAndDay || _seen.Count > MaxEntries)
                 return false;
 
-            byEmail.Enqueue(now);
+            byPair.Enqueue(now);
             byOrigin.Enqueue(now);
+            byEmail.Enqueue(now);
             return true;
         }
     }
@@ -53,12 +58,12 @@ public sealed class RequestLimits(TimeProvider clock)
         return address.AddressFamily == AddressFamily.InterNetworkV6 ? Convert.ToHexString(address.GetAddressBytes(), 0, 8) : address.ToString();
     }
 
-    private Queue<DateTimeOffset> Recent(string key, DateTimeOffset now)
+    private Queue<DateTimeOffset> Recent(string key, DateTimeOffset now, TimeSpan window)
     {
         if (!_seen.TryGetValue(key, out var times))
             _seen[key] = times = new Queue<DateTimeOffset>();
 
-        while (times.TryPeek(out var oldest) && now - oldest >= Window)
+        while (times.TryPeek(out var oldest) && now - oldest >= window)
             times.Dequeue();
 
         return times;
@@ -66,7 +71,7 @@ public sealed class RequestLimits(TimeProvider clock)
 
     private void Forget(DateTimeOffset now)
     {
-        foreach (var key in _seen.Where(entry => entry.Value.All(time => now - time >= Window)).Select(entry => entry.Key).ToList())
+        foreach (var key in _seen.Where(entry => entry.Value.All(time => now - time >= Day)).Select(entry => entry.Key).ToList())
             _seen.Remove(key);
     }
 }

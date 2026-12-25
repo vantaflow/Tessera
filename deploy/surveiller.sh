@@ -6,7 +6,14 @@ set -euo pipefail
 adresse="${1:?adresse manquante}"
 alerte="${TESSERA_ALERTE:?commande alerte manquante}"
 etat="${STATE_DIRECTORY:?STATE_DIRECTORY manquant}/echecs"
+envois="$STATE_DIRECTORY/envois"
 seuil=3
+
+# Un lien de connexion qui ne part pas ne se voit pas à l'écran, exprès : il faut le dire à l'exploitant, une fois par heure
+if [ -z "$(find "$envois" -mmin -60 2>/dev/null)" ] && [ -n "$(journalctl --unit tessera --since -5min --grep 'Lien de connexion non envoyé|Limite d.envois' --quiet 2>/dev/null | head -1)" ]; then
+  "$alerte" "Tessera : liens de connexion non envoyés" 4 envelope "Des clients ne reçoivent pas leur lien. Voir : journalctl -u tessera"
+  touch "$envois"
+fi
 
 echecs=$(cat "$etat" 2>/dev/null || echo 0)
 [[ "$echecs" =~ ^[0-9]+$ ]] || echecs=0

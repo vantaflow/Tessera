@@ -199,14 +199,14 @@ public sealed class AccountPages(bool french)
                 ("Ce que nous gardons", "Votre adresse e-mail, le nom et l’empreinte de vos clés, et le nombre d’appels de chaque mois, pendant 13 mois. Jamais les valeurs que vous envoyez à l’API."),
                 ("Pourquoi", "Pour vous connecter et compter vos appels. Rien n’est vendu, ni utilisé pour de la publicité."),
                 ("Qui y a accès", "Kalyxo, sur un serveur loué chez OVH. Resend envoie nos e-mails et reçoit donc votre adresse. Des sauvegardes chiffrées sont gardées chez Google, qui ne peut pas les lire."),
-                ("Combien de temps", "Tant que votre compte existe. Quand vous le supprimez, votre adresse est effacée aussitôt, et dans les 30 jours des sauvegardes. Une empreinte illisible garde le nombre d’appels jusqu’à la fin du mois. Resend garde la trace de ses envois selon ses propres règles."),
+                ("Combien de temps", "Tant que votre compte existe. Quand vous le supprimez, votre adresse est effacée aussitôt, et dans les 30 jours des sauvegardes. Une empreinte illisible garde le nombre d’appels jusqu’à la fin du mois, et la trace d’une suspension s’il y en a une. Resend garde la trace de ses envois selon ses propres règles."),
                 ("Cookie", "Un seul, pour rester connecté pendant 30 jours. Aucun suivi."),
               ]
             : [
                 ("What we keep", "Your email address, the name and fingerprint of your keys, and the number of calls of each month, for 13 months. Never the values you send to the API."),
                 ("Why", "To sign you in and to count your calls. Nothing is sold, or used for advertising."),
                 ("Who has access", "Kalyxo, on a server rented from OVH. Resend sends our emails and therefore receives your address. Encrypted backups are kept at Google, which cannot read them."),
-                ("For how long", "As long as your account exists. When you delete it, your address is erased at once, and within 30 days from the backups. An unreadable fingerprint keeps the number of calls until the end of the month. Resend keeps a record of what it sends under its own rules."),
+                ("For how long", "As long as your account exists. When you delete it, your address is erased at once, and within 30 days from the backups. An unreadable fingerprint keeps the number of calls until the end of the month, and the record of a suspension if there is one. Resend keeps a record of what it sends under its own rules."),
                 ("Cookie", "Only one, to keep you signed in for 30 days. No tracking."),
               ];
         var html = new StringBuilder("<main class=\"w\" id=\"content\"><div class=\"account text\"><h1>").Append(T("Vos données", "Your data")).Append("</h1>");

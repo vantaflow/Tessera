@@ -17,8 +17,9 @@ public static class KeyCommands
     /// <param name="isPrivileged">Vrai sous root.</param>
     /// <param name="output">Sortie des résultats.</param>
     /// <param name="error">Sortie des erreurs.</param>
+    /// <param name="input">Clavier.</param>
     /// <returns>Code de sortie du programme.</returns>
-    public static int Run(string[] args, TesseraOptions options, bool isPrivileged, TextWriter output, TextWriter error)
+    public static int Run(string[] args, TesseraOptions options, bool isPrivileged, TextWriter output, TextWriter error, TextReader? input = null)
     {
         // Des fichiers créés par root à côté de la base empêcheraient le service d'y écrire.
         // Un autre utilisateur ordinaire, lui, ne peut pas ouvrir la base (droits 0600).
@@ -35,7 +36,7 @@ public static class KeyCommands
             if (args[0] == "keys")
                 return Execute(args, new ApiKeys(database), output, error);
 
-            var problem = AccountCommands.Execute(args, new AccountStore(database, TimeProvider.System), options, output);
+            var problem = AccountCommands.Execute(args, new AccountStore(database, TimeProvider.System), options, input ?? TextReader.Null, output);
             return problem == null ? 0 : Fail(error, problem);
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or SqliteException)

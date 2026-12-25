@@ -10,7 +10,10 @@ garder=30
 jours=30
 
 # D'abord les copies trop vieilles, même si celle du jour manque : une adresse supprimée ne reste pas
-rclone delete "$destination" --include "/comptes-*.db" --min-age "${jours}d" --log-level ERROR
+rclone delete "$destination" --include "/comptes-*.db" --min-age "${jours}d" --drive-use-trash=false --log-level ERROR
+
+# Sans cette liste (numéros et dates, sans adresse), une base restaurée ici ferait revivre les comptes supprimés depuis
+[ ! -f "$1/comptes-supprimes.txt" ] || rclone copyto "$1/comptes-supprimes.txt" "$destination/comptes-supprimes.txt" --log-level ERROR
 
 derniere=$(find "$copies" -maxdepth 1 -name 'comptes-*.db' | sort | tail -1)
 [ -n "$derniere" ] || { echo "Aucune copie à envoyer." >&2; exit 1; }
@@ -25,6 +28,6 @@ arrivee=$(rclone lsf "$destination" --files-only | grep -xF "$nom" || true)
 [ "$arrivee" = "$nom" ] || { echo "La copie n'est pas arrivée." >&2; exit 1; }
 
 rclone lsf "$destination" --files-only | grep '^comptes-.*\.db$' | sort -r | tail -n "+$((garder + 1))" | while IFS= read -r ancienne; do
-  rclone deletefile "$destination/$ancienne" --log-level ERROR
+  rclone deletefile "$destination/$ancienne" --drive-use-trash=false --log-level ERROR
 done
 echo "Copie hors du serveur vérifiée : $nom"
