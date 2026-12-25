@@ -4,13 +4,15 @@ Tessera is a .NET library of validation, reference-data and formatting utilities
 business applications. It is developed by Kalyxo and serves as the engine of the Tessera service.
 
 It is not distributed as a NuGet package. To use it, reference the project from source.
+The project references the ASP.NET Core shared framework (`RestApiBuilder` needs it), so an application
+that uses Tessera needs the ASP.NET Core runtime, not only the .NET runtime.
 
 ## What it contains
 
 | Area | Class | Notes |
 |---|---|---|
 | IBAN, payment cards, BIC | `ValidationUtils` | IBAN modulo 97, Luhn, card type |
-| VAT numbers | `ValidationUtils.IsValidVatNumber` | EU member states and the United Kingdom: check digit for 19 countries, published format for the other 9. Offline only: a number can be well-formed and still not be assigned to a company |
+| VAT numbers | `ValidationUtils.IsValidVatNumber` | EU member states and the United Kingdom: check digit for 19 countries, published format for the other 9 and for a few rare forms. A number without its two-letter prefix needs the `countryCode` argument. Offline only: a number can be well-formed and still not be assigned to a company |
 | Countries, currencies, regions | `CountryUtils` | 213 countries and territories, ISO 3166 codes, ISO 4217 currencies |
 | Phone numbers | `PhoneUtils` | Validation and formatting; some countries have no pattern yet |
 | EMV payment QR codes | `QrCodeUtils` | Generation and CRC validation |

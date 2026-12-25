@@ -83,9 +83,6 @@ dotnet build
 
 # Run tests
 dotnet test
-
-# Create NuGet package
-dotnet pack -c Release
 ```
 
 ## Coding Style
@@ -206,14 +203,6 @@ Add credit card validation utility
 
 Fixes #123
 ```
-
-## Release Process
-
-1. Update version in `.csproj` file
-2. Update `CHANGELOG.md`
-3. Create a git tag: `git tag -a v1.3.1 -m "Release v1.3.1"`
-4. Push tag: `git push origin v1.3.1`
-5. GitHub Actions will automatically build and publish to NuGet
 
 ## Module Structure
 

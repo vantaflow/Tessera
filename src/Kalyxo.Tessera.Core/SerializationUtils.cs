@@ -17,6 +17,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             PropertyNameCaseInsensitive = true,
+            AllowDuplicateProperties = false,
             WriteIndented = true,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             Converters = { new JsonStringEnumConverter() }
@@ -26,6 +27,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             PropertyNameCaseInsensitive = true,
+            AllowDuplicateProperties = false,
             WriteIndented = false,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             Converters = { new JsonStringEnumConverter() }
@@ -231,7 +233,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             bool ignoreNullValues = true,
             bool includeEnumStringConverter = true)
         {
-            var options = new JsonSerializerOptions();
+            // Reading: property names are matched without regard to case, and a property given twice is refused
+            var options = new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true,
+                AllowDuplicateProperties = false
+            };
             
             if (camelCase)
                 options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;

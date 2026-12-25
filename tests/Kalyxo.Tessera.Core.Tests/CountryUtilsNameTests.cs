@@ -60,4 +60,32 @@ public class CountryUtilsNameTests
         Assert.Equal("Astana", CountryUtils.GetCountryByIso2("KZ")?.Capital);
         Assert.Equal("Gitega", CountryUtils.GetCountryByIso2("BI")?.Capital);
     }
+
+    [Theory]
+    [InlineData("Guinée Bissau", "GW")]
+    [InlineData("guinee-bissau", "GW")]
+    [InlineData("Papouasie Nouvelle Guinée", "PG")]
+    [InlineData("Burkina  Faso", "BF")]
+    public void GetCountryByName_traite_tiret_et_espace_comme_equivalents(string nom, string iso2)
+    {
+        Assert.Equal(iso2, CountryUtils.GetCountryByName(nom)?.Iso2);
+    }
+
+    [Theory]
+    [InlineData("Romania")]      // contient « oman » au milieu d'un mot
+    [InlineData("Somalia")]      // contient « mali » au milieu d'un mot
+    [InlineData("Somaliland")]
+    [InlineData("\u200B")]       // caractère invisible seul
+    [InlineData("\u200B\uFEFF")]
+    public void GetCountryByName_ne_rend_pas_un_pays_pour_un_morceau_de_mot(string nom)
+    {
+        Assert.Null(CountryUtils.GetCountryByName(nom));
+    }
+
+    [Fact]
+    public void GetCountryByName_trouve_un_nom_entoure_d_autres_mots()
+    {
+        Assert.Equal("ML", CountryUtils.GetCountryByName("la République du Mali, en Afrique")?.Iso2);
+        Assert.Equal("OM", CountryUtils.GetCountryByName("Sultanat d'Oman")?.Iso2);
+    }
 }

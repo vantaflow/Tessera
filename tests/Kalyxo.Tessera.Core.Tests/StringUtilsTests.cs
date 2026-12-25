@@ -4,21 +4,10 @@ namespace Kalyxo.Tessera.Core.Tests;
 
 public class StringUtilsTests
 {
-    // Liste de référence écrite en dur : la même sur tout système.
-    private const string CaracteresInterdits = "<>:\"/\\|?*";
-
-    private static List<char> InterditsEtControles()
-    {
-        var caracteres = CaracteresInterdits.ToList();
-        caracteres.AddRange(Enumerable.Range(0, 32).Select(code => (char)code));
-        caracteres.Add((char)127);
-        return caracteres;
-    }
-
     [Fact]
     public void SanitizeForFileName_retire_chaque_caractere_de_la_liste_fixe()
     {
-        foreach (var caractere in InterditsEtControles())
+        foreach (var caractere in CaracteresDeReference.InterditsEtControles())
         {
             Assert.Equal("a_b", StringUtils.SanitizeForFileName("a" + caractere + "b"));
         }
@@ -27,7 +16,7 @@ public class StringUtilsTests
     [Fact]
     public void SanitizeForPath_retire_les_interdits_et_garde_les_separateurs()
     {
-        foreach (var caractere in InterditsEtControles())
+        foreach (var caractere in CaracteresDeReference.InterditsEtControles())
         {
             var attendu = caractere is '/' or '\\' ? "a" + caractere + "b" : "a_b";
             Assert.Equal(attendu, StringUtils.SanitizeForPath("a" + caractere + "b"));
@@ -59,5 +48,26 @@ public class StringUtilsTests
     {
         Assert.Equal("a-b-c", StringUtils.SanitizeForFileName("a*b?c", "-"));
         Assert.Equal("a/b-c", StringUtils.SanitizeForPath("a/b?c", "-"));
+    }
+
+    [Fact]
+    public void SanitizeForPath_garde_la_lettre_de_lecteur_d_un_chemin_Windows()
+    {
+        Assert.Equal("C:\\data\\rapport.txt", StringUtils.SanitizeForPath("C:\\data\\rapport.txt"));
+        Assert.Equal("d:/data/rapport_.txt", StringUtils.SanitizeForPath("d:/data/rapport?.txt"));
+        // Ailleurs qu'après la lettre de lecteur, les deux-points sont remplacés.
+        Assert.Equal("C:\\data\\a_b.txt", StringUtils.SanitizeForPath("C:\\data\\a:b.txt"));
+        Assert.Equal("a_b", StringUtils.SanitizeForPath("a:b"));
+        Assert.Equal("12_30", StringUtils.SanitizeForPath("12:30"));
+    }
+
+    [Fact]
+    public void SanitizeForFileName_ne_rend_jamais_un_nom_fait_seulement_de_points()
+    {
+        Assert.Equal("_", StringUtils.SanitizeForFileName("."));
+        Assert.Equal("__", StringUtils.SanitizeForFileName(".."));
+        Assert.Equal("___", StringUtils.SanitizeForFileName("..."));
+        Assert.Equal(".gitignore", StringUtils.SanitizeForFileName(".gitignore"));
+        Assert.Equal("a..b", StringUtils.SanitizeForFileName("a..b"));
     }
 }

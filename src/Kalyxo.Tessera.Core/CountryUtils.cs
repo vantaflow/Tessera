@@ -307,20 +307,69 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(countryName))
                 return null;
 
-            var name = countryName.Trim();
-            var compare = CultureInfo.InvariantCulture.CompareInfo;
-            const CompareOptions Loose =
-                CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+            var name = NormalizeName(countryName);
+            if (name.Length == 0)
+                return null;
 
-            // Exact name first (case and accents ignored), so that "Nigeria" is not answered with "Niger";
-            // then a name starting with the text, a name containing it, and last a name contained in the text
-            return _countries.Values.FirstOrDefault(c => compare.Compare(c.Name, name, Loose) == 0)
-                ?? _countries.Values.FirstOrDefault(c => compare.IsPrefix(c.Name, name, Loose))
-                ?? _countries.Values.FirstOrDefault(c => compare.IndexOf(c.Name, name, Loose) >= 0)
-                ?? _countries.Values
-                    .Where(c => compare.IndexOf(name, c.Name, Loose) >= 0)
+            var compare = CultureInfo.InvariantCulture.CompareInfo;
+            const CompareOptions Loose = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+            var countries = _countries.Values.Select(c => (Country: c, Name: NormalizeName(c.Name))).ToList();
+
+            // Exact name first (case, accents, hyphens ignored), so that "Nigeria" is not answered with "Niger";
+            // then a name starting with the text, a name containing it,
+            // and last the longest name found as whole words inside the text
+            return countries.FirstOrDefault(c => compare.Compare(c.Name, name, Loose) == 0).Country
+                ?? countries.FirstOrDefault(c => compare.IsPrefix(c.Name, name, Loose)).Country
+                ?? countries.FirstOrDefault(c => compare.IndexOf(c.Name, name, Loose) >= 0).Country
+                ?? countries
+                    .Where(c => ContainsWholeWords(name, c.Name, compare, Loose))
                     .OrderByDescending(c => c.Name.Length)
+                    .Select(c => c.Country)
                     .FirstOrDefault();
+        }
+
+        // Hyphens count as spaces, runs of spaces as one; invisible and control characters are dropped
+        private static string NormalizeName(string value)
+        {
+            var builder = new System.Text.StringBuilder(value.Length);
+            foreach (var c in value)
+            {
+                var category = char.GetUnicodeCategory(c);
+                if (category == UnicodeCategory.Format || category == UnicodeCategory.Control)
+                    continue;
+
+                var isSeparator = c == '-' || char.IsWhiteSpace(c);
+                if (!isSeparator)
+                    builder.Append(c);
+                else if (builder.Length > 0 && builder[builder.Length - 1] != ' ')
+                    builder.Append(' ');
+            }
+
+            return builder.ToString().TrimEnd();
+        }
+
+        // True when "words" appears in "text" without a letter or digit right before or right after it
+        private static bool ContainsWholeWords(string text, string words, CompareInfo compare, CompareOptions options)
+        {
+            var start = 0;
+            while (start < text.Length)
+            {
+                var index = compare.IndexOf(text.AsSpan(start), words, options, out var matchLength);
+                if (index < 0)
+                    return false;
+
+                index += start;
+
+                var end = index + matchLength;
+                var freeBefore = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+                var freeAfter = end >= text.Length || !char.IsLetterOrDigit(text[end]);
+                if (freeBefore && freeAfter)
+                    return true;
+
+                start = index + 1;
+            }
+
+            return false;
         }
 
         public static string? GetIso2FromIso3(string iso3Code)
@@ -421,9 +470,16 @@ namespace Kalyxo.Tessera.Core.Utilities
         public static IEnumerable<CountryInfo> GetCountriesByRegion(string region)
         {
             var normalizedRegion = region.ToLowerInvariant().Trim();
-            return _countries.Values
-                .Where(c => GetRegion(c.Iso2).ToLowerInvariant().Contains(normalizedRegion))
-                .OrderBy(c => c.Name);
+            var regions = _countries.Values
+                .Select(c => (Country: c, Region: GetRegion(c.Iso2).ToLowerInvariant()))
+                .ToList();
+
+            // Exact region first: "Asie" must not also return "Asie centrale".
+            // Without an exact match, part of a region name is accepted ("Afrique").
+            var exact = regions.Where(r => r.Region == normalizedRegion).ToList();
+            var found = exact.Count > 0 ? exact : regions.Where(r => r.Region.Contains(normalizedRegion)).ToList();
+
+            return found.Select(r => r.Country).OrderBy(c => c.Name);
         }
 
         public static IEnumerable<CountryInfo> GetCountriesByCurrency(string currencyCode)
@@ -471,19 +527,19 @@ namespace Kalyxo.Tessera.Core.Utilities
                 "CM" or "CF" or "TD" or "CG" or "GA" or "GQ" => "CEMAC",
                 
                 // Maghreb
-                "MA" or "DZ" or "TN" => "Maghreb",
+                "MA" or "DZ" or "TN" or "LY" => "Maghreb",
                 
                 // Afrique du Nord
-                "EG" or "LY" or "SD" => "Afrique du Nord",
+                "EG" or "SD" => "Afrique du Nord",
                 
                 // Afrique de l'Est
                 "KE" or "UG" or "TZ" or "RW" or "BI" or "ET" or "SO" or "DJ" or "ER" or "SS" => "Afrique de l'Est",
                 
                 // Afrique Australe
-                "ZA" or "ZW" or "ZM" or "MW" or "BW" or "NA" or "SZ" or "LS" => "Afrique Australe",
+                "ZA" or "ZW" or "ZM" or "MW" or "BW" or "NA" or "SZ" or "LS" or "MZ" => "Afrique Australe",
                 
                 // Afrique Centrale
-                "CD" or "AO" or "MZ" => "Afrique Centrale",
+                "CD" or "AO" => "Afrique Centrale",
                 
                 // Afrique de l'Ouest (non-UEMOA)
                 "NG" or "GH" or "LR" or "SL" or "GM" or "GN" or "CV" or "ST" or "MR" => "Afrique de l'Ouest",
@@ -820,10 +876,10 @@ namespace Kalyxo.Tessera.Core.Utilities
         public static readonly string[] UEMOA_Countries = { "BF", "BJ", "CI", "GW", "ML", "NE", "SN", "TG" };
         public static readonly string[] CEMAC_Countries = { "CM", "CF", "TD", "CG", "GA", "GQ" };
         public static readonly string[] Maghreb_Countries = { "MA", "DZ", "TN", "LY" };
-        public static readonly string[] WestAfrica_Countries = { "BF", "BJ", "CI", "GN", "ML", "NE", "SN", "TG", "NG", "GH", "LR", "SL", "GM", "GW", "CV", "ST" };
+        public static readonly string[] WestAfrica_Countries = { "BF", "BJ", "CI", "GN", "ML", "NE", "SN", "TG", "NG", "GH", "LR", "SL", "GM", "GW", "CV", "ST", "MR" };
         public static readonly string[] CentralAfrica_Countries = { "CM", "CF", "TD", "CG", "GA", "GQ", "CD", "AO" };
-        public static readonly string[] EastAfrica_Countries = { "KE", "UG", "TZ", "RW", "BI", "ET", "SO", "DJ", "ER" };
-        public static readonly string[] SouthernAfrica_Countries = { "ZA", "ZW", "ZM", "MW", "BW", "NA", "SZ", "LS" };
+        public static readonly string[] EastAfrica_Countries = { "KE", "UG", "TZ", "RW", "BI", "ET", "SO", "DJ", "ER", "SS" };
+        public static readonly string[] SouthernAfrica_Countries = { "ZA", "ZW", "ZM", "MW", "BW", "NA", "SZ", "LS", "MZ" };
         public static readonly string[] Francophone_Countries = { "BF", "BJ", "CI", "GN", "ML", "NE", "SN", "TG", "CM", "CF", "TD", "CG", "GA", "GQ", "CD", "MA", "DZ", "TN", "FR", "BE", "CH", "LU" };
         public static readonly string[] Anglophone_Countries = { "NG", "GH", "LR", "SL", "GM", "KE", "UG", "TZ", "RW", "ET", "ZA", "ZW", "ZM", "MW", "BW", "NA", "SZ", "LS", "GB", "IE", "US", "CA" };
         public static readonly string[] Lusophone_Countries = { "GW", "CV", "ST", "PT", "AO", "MZ", "BR" };

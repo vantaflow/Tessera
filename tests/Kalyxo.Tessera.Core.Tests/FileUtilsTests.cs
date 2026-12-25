@@ -76,9 +76,6 @@ public class FileUtilsTests
         }
     }
 
-    // Liste de référence écrite en dur : la même sur tout système.
-    private const string CaracteresInterdits = "<>:\"/\\|?*";
-
     [Fact]
     public void SanitizeFileName_remplace_etoile_et_point_d_interrogation()
     {
@@ -88,11 +85,7 @@ public class FileUtilsTests
     [Fact]
     public void SanitizeFileName_retire_chaque_caractere_de_la_liste_fixe()
     {
-        var interdits = CaracteresInterdits.ToList();
-        interdits.AddRange(Enumerable.Range(0, 32).Select(code => (char)code));
-        interdits.Add((char)127);
-
-        foreach (var caractere in interdits)
+        foreach (var caractere in CaracteresDeReference.InterditsEtControles())
         {
             Assert.Equal("a_b", FileUtils.SanitizeFileName("a" + caractere + "b"));
         }
@@ -111,5 +104,13 @@ public class FileUtilsTests
         Assert.Null(FileUtils.SanitizeFileName(null!));
         Assert.Equal("", FileUtils.SanitizeFileName(""));
         Assert.Equal("__", FileUtils.SanitizeFileName("\t\n"));
+    }
+
+    [Fact]
+    public void SanitizeFileName_ne_rend_jamais_un_nom_fait_seulement_de_points()
+    {
+        Assert.Equal("_", FileUtils.SanitizeFileName("."));
+        Assert.Equal("__", FileUtils.SanitizeFileName(".."));
+        Assert.Equal(".env", FileUtils.SanitizeFileName(".env"));
     }
 }

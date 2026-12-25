@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Kalyxo.Tessera.Core.Utilities;
 
 namespace Kalyxo.Tessera.Core.Tests;
@@ -60,7 +59,7 @@ public class CountryUtilsTests
         Assert.True(tous.Count >= 190, $"table trop courte : {tous.Count} pays");
         foreach (var pays in tous)
         {
-            Assert.Matches(new Regex("^[A-Z]{2}$"), pays.Iso2);
+            Assert.Matches("^[A-Z]{2}$", pays.Iso2);
             Assert.Same(pays, CountryUtils.GetCountryByIso2(pays.Iso2));
         }
     }
@@ -81,7 +80,7 @@ public class CountryUtilsTests
         Assert.Equal(tous.Count, tous.Select(p => p.Iso3).Distinct().Count());
         foreach (var pays in tous)
         {
-            Assert.Matches(new Regex("^[A-Z]{3}$"), pays.Iso3);
+            Assert.Matches("^[A-Z]{3}$", pays.Iso3);
             Assert.Same(pays, CountryUtils.GetCountryByIso3(pays.Iso3));
             Assert.Equal(pays.Iso2, CountryUtils.GetIso2FromIso3(pays.Iso3));
         }

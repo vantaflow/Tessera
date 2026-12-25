@@ -38,11 +38,11 @@ public class CountryUtilsReferenceTests
     {
         ["UEMOA"] = "BF BJ CI GW ML NE SN TG",
         ["CEMAC"] = "CM CF TD CG GA GQ",
-        ["Maghreb"] = "MA DZ TN",
-        ["Afrique du Nord"] = "EG LY SD",
+        ["Maghreb"] = "MA DZ TN LY",
+        ["Afrique du Nord"] = "EG SD",
         ["Afrique de l'Est"] = "KE UG TZ RW BI ET SO DJ ER SS",
-        ["Afrique Australe"] = "ZA ZW ZM MW BW NA SZ LS",
-        ["Afrique Centrale"] = "CD AO MZ",
+        ["Afrique Australe"] = "ZA ZW ZM MW BW NA SZ LS MZ",
+        ["Afrique Centrale"] = "CD AO",
         ["Afrique de l'Ouest"] = "NG GH LR SL GM GN CV ST MR",
         ["Océan Indien"] = "MU SC KM MG",
         ["Europe"] = "FR BE CH DE IT ES PT NL LU GB IE AT SE NO DK FI PL CZ SK HU RO BG HR SI EE LV LT GR CY MT IS " +
@@ -244,5 +244,55 @@ public class CountryUtilsReferenceTests
         Assert.Equal("SN", CountryUtils.GetCountryByName("Sénégal")?.Iso2);
         Assert.Equal("RU", CountryUtils.GetCountryByName("Russie")?.Iso2);
         Assert.Equal("BY", CountryUtils.GetCountryByName("Bélarus")?.Iso2);
+    }
+
+    [Fact]
+    public void GetCountriesByRegion_rend_la_region_exacte_avant_toute_recherche_partielle()
+    {
+        var asie = CountryUtils.GetCountriesByRegion("Asie").Select(pays => pays.Iso2).ToList();
+        Assert.Contains("JP", asie);
+        Assert.DoesNotContain("KZ", asie);
+
+        var asieCentrale = CountryUtils.GetCountriesByRegion("asie centrale").Select(pays => pays.Iso2).OrderBy(c => c, StringComparer.Ordinal);
+        Assert.Equal(new[] { "KG", "KZ", "TJ", "TM", "UZ" }, asieCentrale);
+
+        // Sans libellé exact, la recherche partielle reste possible.
+        var afrique = CountryUtils.GetCountriesByRegion("Afrique").Select(pays => pays.Iso2).ToList();
+        Assert.Contains("ZA", afrique);
+        Assert.Contains("KE", afrique);
+        Assert.DoesNotContain("FR", afrique);
+
+        Assert.Empty(CountryUtils.GetCountriesByRegion("Atlantide"));
+    }
+
+    [Fact]
+    public void Les_tableaux_de_RegionInfo_suivent_GetRegion()
+    {
+        static string[] Pays(params string[] regions)
+        {
+            return CountryUtils.GetAllCountries()
+                .Where(pays => regions.Contains(CountryUtils.GetRegion(pays.Iso2)))
+                .Select(pays => pays.Iso2)
+                .OrderBy(code => code, StringComparer.Ordinal)
+                .ToArray();
+        }
+
+        static string[] Tries(string[] codes) => codes.OrderBy(code => code, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(Pays("UEMOA"), Tries(RegionInfo.UEMOA_Countries));
+        Assert.Equal(Pays("CEMAC"), Tries(RegionInfo.CEMAC_Countries));
+        Assert.Equal(Pays("Maghreb"), Tries(RegionInfo.Maghreb_Countries));
+        Assert.Equal(Pays("UEMOA", "Afrique de l'Ouest"), Tries(RegionInfo.WestAfrica_Countries));
+        Assert.Equal(Pays("CEMAC", "Afrique Centrale"), Tries(RegionInfo.CentralAfrica_Countries));
+        Assert.Equal(Pays("Afrique de l'Est"), Tries(RegionInfo.EastAfrica_Countries));
+        Assert.Equal(Pays("Afrique Australe"), Tries(RegionInfo.SouthernAfrica_Countries));
+    }
+
+    [Fact]
+    public void La_Libye_est_au_Maghreb_et_le_Mozambique_en_Afrique_australe()
+    {
+        Assert.Equal("Maghreb", CountryUtils.GetRegion("LY"));
+        Assert.Equal("Afrique Australe", CountryUtils.GetRegion("MZ"));
+        Assert.False(CountryUtils.IsInCentralAfrica("MZ"));
     }
 }

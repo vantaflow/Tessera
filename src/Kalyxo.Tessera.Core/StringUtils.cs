@@ -369,12 +369,12 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(characters))
                 throw new ArgumentException("At least one character type must be included");
 
-            var random = new Random();
             var result = new char[length];
 
             for (int i = 0; i < length; i++)
             {
-                result[i] = characters[random.Next(characters.Length)];
+                // Unpredictable source: these strings may end up used as codes or temporary passwords
+                result[i] = characters[System.Security.Cryptography.RandomNumberGenerator.GetInt32(characters.Length)];
             }
 
             return new string(result);

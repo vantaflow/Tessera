@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-
 namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
@@ -41,7 +37,7 @@ namespace Kalyxo.Tessera.Core.Utilities
 
             // Format only
             ["BG"] = n => HasDigits(n, 9, 10),
-            ["CY"] = n => n.Length == 9 && IsAsciiDigits(n.Substring(0, 8)) && IsAsciiLetter(n[8]),
+            ["CY"] = n => n.Length == 9 && IsAsciiDigits(n.Substring(0, 8)) && char.IsAsciiLetterUpper(n[8]),
             ["CZ"] = n => HasDigits(n, 8, 9, 10),
             ["EE"] = n => HasDigits(n, 9),
             ["LT"] = n => HasDigits(n, 9, 12),
@@ -59,8 +55,17 @@ namespace Kalyxo.Tessera.Core.Utilities
             return countryCode == "GR" ? "EL" : countryCode;
         }
 
+        public static bool IsKnownCountry(string countryCode)
+        {
+            return Rules.ContainsKey(countryCode);
+        }
+
         public static bool IsValid(string countryCode, string number)
         {
+            // A number whose digits are all zero satisfies most weighted sums, and is never a real number
+            if (!number.Any(c => c >= '1' && c <= '9'))
+                return false;
+
             return Rules.TryGetValue(countryCode, out var rule) && rule(number);
         }
 
@@ -127,6 +132,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (n.Length != 9)
                 return false;
 
+            // Individuals without a national identity number (K, L, M): format only, the key is not checked
+            if ("KLM".IndexOf(n[0]) >= 0)
+                return IsAsciiDigits(n.Substring(1, 7)) && char.IsAsciiLetterUpper(n[8]);
+
             var middle = n.Substring(1, 7);
             if (!IsAsciiDigits(middle))
                 return false;
@@ -135,11 +144,11 @@ namespace Kalyxo.Tessera.Core.Utilities
             var last = n[8];
 
             if (first >= '0' && first <= '9')
-                return SpanishIdLetters[(int)(long.Parse(n.Substring(0, 8)) % 23)] == last;
+                return SpanishIdLetters[Mod(n.Substring(0, 8), 23)] == last;
 
             var foreigner = "XYZ".IndexOf(first);
             if (foreigner >= 0)
-                return SpanishIdLetters[(int)(long.Parse(foreigner + middle) % 23)] == last;
+                return SpanishIdLetters[Mod(foreigner + middle, 23)] == last;
 
             if ("ABCDEFGHJNPQRSUVW".IndexOf(first) < 0)
                 return false;
@@ -155,17 +164,33 @@ namespace Kalyxo.Tessera.Core.Utilities
             return last == (char)('0' + control) || last == SpanishCompanyLetters[control];
         }
 
-        // France: 2-digit key + 9-digit SIREN; key = (12 + 3 × (SIREN mod 97)) mod 97
+        // France: 2-character key + 9-digit SIREN.
+        // Numeric key: (12 + 3 × (SIREN mod 97)) mod 97.
+        // A key containing a letter (never I or O) exists for some companies: format only, the key is not checked.
         private static bool IsFrench(string n)
         {
-            return HasDigits(n, 11)
-                && ToInt(n.Substring(0, 2)) == (12 + 3 * Mod(n.Substring(2), 97)) % 97;
+            if (n.Length != 11 || !IsAsciiDigits(n.Substring(2)))
+                return false;
+
+            var key = n.Substring(0, 2);
+            if (IsAsciiDigits(key))
+                return ToInt(key) == (12 + 3 * Mod(n.Substring(2), 97)) % 97;
+
+            return key.All(c => char.IsAsciiDigit(c) || (char.IsAsciiLetterUpper(c) && c != 'I' && c != 'O'));
         }
 
         // United Kingdom: 9 digits, or 12 digits for a branch (the key covers the first nine).
         // The weighted sum modulo 97 is 0 for the original series and 42 for the series issued since 2010.
         private static bool IsBritish(string n)
         {
+            // Government departments (GD000 to GD499) and health authorities (HA500 to HA999): format only
+            if (n.Length == 5 && IsAsciiDigits(n.Substring(2)))
+            {
+                var isLow = n[2] <= '4';
+                return (n.StartsWith("GD", StringComparison.Ordinal) && isLow)
+                    || (n.StartsWith("HA", StringComparison.Ordinal) && !isLow);
+            }
+
             if (!HasDigits(n, 9, 12))
                 return false;
 
@@ -178,6 +203,10 @@ namespace Kalyxo.Tessera.Core.Utilities
         {
             if (n.Length != 8 && n.Length != 9)
                 return false;
+
+            // Old form (digit, letter or + or *, five digits, letter): format only, the key is not checked
+            if (n.Length == 8 && char.IsAsciiDigit(n[0]) && (char.IsAsciiLetterUpper(n[1]) || n[1] == '+' || n[1] == '*'))
+                return IsAsciiDigits(n.Substring(2, 5)) && char.IsAsciiLetterUpper(n[7]);
 
             var digits = n.Substring(0, 7);
             if (!IsAsciiDigits(digits))
@@ -247,12 +276,7 @@ namespace Kalyxo.Tessera.Core.Utilities
         // char.IsDigit also accepts non-ASCII digits, which the arithmetic below would misread
         private static bool IsAsciiDigits(string value)
         {
-            return value.Length > 0 && value.All(c => c >= '0' && c <= '9');
-        }
-
-        private static bool IsAsciiLetter(char c)
-        {
-            return c >= 'A' && c <= 'Z';
+            return value.Length > 0 && value.All(char.IsAsciiDigit);
         }
 
         private static int WeightedSum(string digits, params int[] weights)

@@ -96,14 +96,8 @@ namespace Kalyxo.Tessera.Core.Utilities
                 // Generate hash with same salt
                 var hash = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
 
-                // Compare hashes
-                for (var i = 0; i < 32; i++)
-                {
-                    if (hashBytes[i + 32] != hash[i])
-                        return false;
-                }
-
-                return true;
+                // Compare hashes in constant time
+                return CryptographicOperations.FixedTimeEquals(hashBytes.AsSpan(32, 32), hash);
             }
             catch
             {
@@ -283,13 +277,10 @@ namespace Kalyxo.Tessera.Core.Utilities
             var characterSet = includeSpecialChars ? chars + specialChars : chars;
             var result = new char[length];
 
-            using var rng = RandomNumberGenerator.Create();
-            var randomBytes = new byte[length];
-            rng.GetBytes(randomBytes);
-
             for (var i = 0; i < length; i++)
             {
-                result[i] = characterSet[randomBytes[i] % characterSet.Length];
+                // GetInt32 has no modulo bias
+                result[i] = characterSet[RandomNumberGenerator.GetInt32(characterSet.Length)];
             }
 
             return new string(result);
@@ -329,13 +320,10 @@ namespace Kalyxo.Tessera.Core.Utilities
         public static string GenerateOTP(int length = 6)
         {
             var otp = new char[length];
-            using var rng = RandomNumberGenerator.Create();
-            var randomBytes = new byte[length];
-            rng.GetBytes(randomBytes);
-
             for (var i = 0; i < length; i++)
             {
-                otp[i] = (char)('0' + (randomBytes[i] % 10));
+                // GetInt32 has no modulo bias
+                otp[i] = (char)('0' + RandomNumberGenerator.GetInt32(10));
             }
 
             return new string(otp);
@@ -376,7 +364,9 @@ namespace Kalyxo.Tessera.Core.Utilities
             try
             {
                 var expectedSignature = GenerateHMAC(message, key);
-                return signature == expectedSignature;
+                return CryptographicOperations.FixedTimeEquals(
+                    Encoding.UTF8.GetBytes(signature),
+                    Encoding.UTF8.GetBytes(expectedSignature));
             }
             catch
             {

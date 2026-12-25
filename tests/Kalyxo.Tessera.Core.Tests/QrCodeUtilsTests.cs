@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Kalyxo.Tessera.Core.Utilities;
 
 namespace Kalyxo.Tessera.Core.Tests;
@@ -59,7 +58,18 @@ public class QrCodeUtilsTests
 
         Assert.StartsWith("000201", donnees);
         Assert.Contains("5802SN5904Test6005Dakar", donnees);
-        Assert.Matches(new Regex("6304[0-9A-F]{4}$"), donnees);
+        Assert.Matches("6304[0-9A-F]{4}$", donnees);
         Assert.True(QrCodeUtils.ValidateEmvQrCode(donnees));
+    }
+
+    [Theory]
+    [InlineData("924", "Zimbabwe Gold (ZWG)")]
+    [InlineData("925", "Sierra Leonean Leone (SLE)")]
+    [InlineData("926", "Venezuelan Bolívar Digital (VED)")]
+    [InlineData("975", "Bulgarian Lev (BGN)")]
+    [InlineData("977", "Bosnian Convertible Mark (BAM)")]
+    public void GetCurrencyDescription_suit_les_codes_numeriques_ISO_4217(string code, string description)
+    {
+        Assert.Equal(description, QrCodeUtils.GetCurrencyDescription(code));
     }
 }

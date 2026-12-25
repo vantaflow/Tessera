@@ -99,7 +99,7 @@ public class ValidationUtilsTests
     [Fact]
     public void IsValidVatNumber_FR_refuse_les_formes_incompletes()
     {
-        var incompletes = new[] { "FR123456789", "FR3212345678", "FR321234567890", "FRAB123456789" };
+        var incompletes = new[] { "FR123456789", "FR3212345678", "FR321234567890", "FRIO123456789" };
 
         foreach (var numero in incompletes)
         {
@@ -126,5 +126,13 @@ public class ValidationUtilsTests
         Assert.True(ValidationUtils.IsValidVatNumber("NL004495445B01", "NL"));
         Assert.False(ValidationUtils.IsValidVatNumber("DE12345678"));
         Assert.False(ValidationUtils.IsValidVatNumber("DE12345678", "DE"));
+    }
+
+    [Fact]
+    public void IsValidCreditCard_refuse_les_chiffres_non_ASCII()
+    {
+        // Les mêmes chiffres en pleine chasse : des « chiffres » pour .NET, pas pour un numéro de carte.
+        Assert.False(ValidationUtils.IsValidCreditCard("４５３２０１５１１２８３０３６６"));
+        Assert.False(ValidationUtils.IsValidCreditCard("٤٥٣٢٠١٥١١٢٨٣٠٣٦٦"));
     }
 }

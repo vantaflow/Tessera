@@ -104,7 +104,7 @@ namespace Kalyxo.Tessera.Core.Utilities
             cardNumber = cardNumber.Replace(" ", "").Replace("-", "");
 
             // Must be digits only
-            if (!cardNumber.All(char.IsDigit))
+            if (!cardNumber.All(char.IsAsciiDigit))
                 return false;
 
             // Must be between 13 and 19 digits
@@ -124,7 +124,7 @@ namespace Kalyxo.Tessera.Core.Utilities
 
             cardNumber = cardNumber.Replace(" ", "").Replace("-", "");
 
-            if (!cardNumber.All(char.IsDigit))
+            if (!cardNumber.All(char.IsAsciiDigit))
                 return "Unknown";
 
             // Visa: starts with 4
@@ -247,15 +247,19 @@ namespace Kalyxo.Tessera.Core.Utilities
             if (string.IsNullOrWhiteSpace(vatNumber))
                 return false;
 
-            vatNumber = vatNumber.Replace(" ", "").Replace("-", "").Replace(".", "").ToUpperInvariant();
+            // Separators are ignored: any white space (non-breaking spaces included), hyphens and dots
+            vatNumber = new string(vatNumber.Where(c => !char.IsWhiteSpace(c) && c != '-' && c != '.').ToArray())
+                .ToUpperInvariant();
 
-            var hasPrefix = vatNumber.Length >= 2 && char.IsLetter(vatNumber[0]) && char.IsLetter(vatNumber[1]);
-            var prefix = hasPrefix ? VatRules.NormalizeCountry(vatNumber.Substring(0, 2)) : null;
+            var prefix = vatNumber.Length >= 2 && char.IsLetter(vatNumber[0]) && char.IsLetter(vatNumber[1])
+                ? VatRules.NormalizeCountry(vatNumber.Substring(0, 2))
+                : null;
 
             if (string.IsNullOrWhiteSpace(countryCode))
             {
-                // No country code provided: the two-letter prefix is the country
-                if (!hasPrefix)
+                // No country code provided: the two-letter prefix is the country.
+                // A number without prefix cannot be checked: the country must be given.
+                if (prefix == null)
                     return false;
 
                 countryCode = prefix;
@@ -265,9 +269,13 @@ namespace Kalyxo.Tessera.Core.Utilities
             {
                 countryCode = VatRules.NormalizeCountry(countryCode.Trim().ToUpperInvariant());
 
-                // The prefix is removed only when it matches the country code;
-                // a prefix from another country is left in place and fails the format check
-                if (hasPrefix && prefix == countryCode)
+                // A number carrying the prefix of another country is refused. This comes first because a French
+                // key may be two letters: without it, "DE123456789" given as French would pass on its format.
+                if (prefix != null && prefix != countryCode && VatRules.IsKnownCountry(prefix))
+                    return false;
+
+                // The prefix is removed only when it matches the country code
+                if (prefix == countryCode)
                     vatNumber = vatNumber.Substring(2);
             }
 

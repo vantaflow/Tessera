@@ -630,7 +630,6 @@ await processor.ProcessInternationalPayment(
 
 - **Full Documentation**: See [README.md](README.md)
 - **API Reference**: Check XML documentation in your IDE
-- **Publishing Guide**: See [NUGET_PUBLICATION_GUIDE.md](NUGET_PUBLICATION_GUIDE.md)
 - **Changelog**: See [CHANGELOG.md](CHANGELOG.md)
 
 ---

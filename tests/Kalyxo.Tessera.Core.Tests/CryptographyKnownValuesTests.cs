@@ -67,12 +67,10 @@ public class CryptographyKnownValuesTests
     }
 
     [Fact]
-    public void DecryptAES_avec_une_mauvaise_cle_ne_rend_pas_le_texte()
+    public void DecryptAES_avec_une_mauvaise_cle_leve_une_erreur()
     {
-        string? resultat = null;
-        var erreur = Record.Exception(() => resultat = CryptographyUtils.DecryptAES(ChiffreProduitSousNet8, "autre-cle"));
-
-        Assert.True(erreur != null || resultat != TexteClair);
+        Assert.Throws<System.Security.Cryptography.CryptographicException>(
+            () => CryptographyUtils.DecryptAES(ChiffreProduitSousNet8, "autre-cle"));
     }
 
     [Fact]

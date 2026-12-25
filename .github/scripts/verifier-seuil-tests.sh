@@ -11,7 +11,8 @@ trouves=0
 while IFS= read -r -d '' fichier; do
   trouves=$((trouves + 1))
   # L'attribut « executed » du TRX ne compte pas les tests ignorés.
-  executes=$(grep -o '<Counters [^>]*' "$fichier" | grep -o ' executed="[0-9]*"' | grep -o '[0-9]*' | head -n 1)
+  # « || true » : un fichier sans compteurs compte pour zéro, et le message final dit le total trouvé.
+  executes=$(grep -o '<Counters [^>]*' "$fichier" | grep -o ' executed="[0-9]*"' | grep -o '[0-9][0-9]*' | head -n 1 || true)
   total=$((total + ${executes:-0}))
 done < <(find "$dossier" -name '*.trx' -print0 2>/dev/null)
 

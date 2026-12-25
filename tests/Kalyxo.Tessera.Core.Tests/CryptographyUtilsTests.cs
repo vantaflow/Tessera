@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using Kalyxo.Tessera.Core.Utilities;
 
 namespace Kalyxo.Tessera.Core.Tests;
@@ -11,7 +10,7 @@ public class CryptographyUtilsTests
     {
         var empreinte = CryptographyUtils.HashSHA256("Hello World");
 
-        Assert.Matches(new Regex("^[0-9a-fA-F]{64}$"), empreinte);
+        Assert.Matches("^[0-9a-fA-F]{64}$", empreinte);
         Assert.Equal(empreinte, CryptographyUtils.HashSHA256("Hello World"));
         Assert.NotEqual(empreinte, CryptographyUtils.HashSHA256("Hello World!"));
     }
@@ -57,7 +56,7 @@ public class CryptographyUtilsTests
     [Fact]
     public void GenerateOTP_rend_six_chiffres()
     {
-        Assert.Matches(new Regex("^[0-9]{6}$"), CryptographyUtils.GenerateOTP(6));
+        Assert.Matches("^[0-9]{6}$", CryptographyUtils.GenerateOTP(6));
     }
 
     [Fact]

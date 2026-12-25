@@ -124,4 +124,26 @@ public class SerializationUtilsTests
     {
         Assert.Throws<InvalidOperationException>(() => SerializationUtils.ToXml(new { Name = "Test", Value = 123 }));
     }
+
+    [Fact]
+    public void FromJson_avec_CreateJsonOptions_lit_comme_FromJson_sans_options()
+    {
+        const string json = "{\"Name\":\"Test\",\"VALUE\":123}";
+
+        var parDefaut = SerializationUtils.FromJson<Article>(json);
+        var avecOptions = SerializationUtils.FromJson<Article>(json, SerializationUtils.CreateJsonOptions());
+
+        Assert.Equal("Test", avecOptions.Name);
+        Assert.Equal(parDefaut.Name, avecOptions.Name);
+        Assert.Equal(parDefaut.Value, avecOptions.Value);
+    }
+
+    [Fact]
+    public void FromJson_refuse_deux_cles_qui_ne_different_que_par_la_casse()
+    {
+        const string json = "{\"name\":\"utilisateur\",\"Name\":\"administrateur\"}";
+
+        Assert.Throws<JsonException>(() => SerializationUtils.FromJson<Article>(json));
+        Assert.Throws<JsonException>(() => SerializationUtils.FromJson<Article>(json, SerializationUtils.CreateJsonOptions()));
+    }
 }

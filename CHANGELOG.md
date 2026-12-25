@@ -15,18 +15,37 @@ The library becomes Tessera, the engine of the Tessera service by Kalyxo (former
 - The only target is .NET 10. .NET 6, 7 and 8 are no longer supported.
 - The library is no longer published as a NuGet package. Reference the project from source.
 - `ValidationUtils.IsValidVatNumber` checks the check digit of 19 countries and the published format
-  of 9 others (EU member states and the United Kingdom). The result is the same with or without the
-  `countryCode` argument. Any other country code now returns `false`.
+  of 9 others (EU member states and the United Kingdom). A number that carries its two-letter prefix
+  gives the same result with or without the `countryCode` argument; a number without prefix needs
+  the argument. Any other country code returns `false`, and so does a number made only of zeros or
+  carrying the prefix of another country. A few rare forms are checked on their format only: Spanish
+  numbers starting with K, L or M, the old Irish form, French keys containing a letter, and the
+  British GD and HA numbers.
+- `ValidationUtils.IsValidCreditCard` refuses digits that are not ASCII digits.
+- The project references the ASP.NET Core shared framework for every consumer (it did so for .NET 8
+  only): an application using Tessera needs the ASP.NET Core runtime.
 - `CountryUtils.GetRegion` gives a region to every country; new regions: "Amérique centrale et
-  Caraïbes", "Asie centrale", "Océanie". `IsInAfrica` is now false for an unknown code.
-- `CountryUtils.GetCountryByName` looks for the exact name first, ignoring case and accents.
+  Caraïbes", "Asie centrale", "Océanie". Libya is now in "Maghreb" and Mozambique in "Afrique
+  Australe". `IsInAfrica` is now false for an unknown code. The `RegionInfo` arrays follow `GetRegion`.
+- `CountryUtils.GetCountriesByRegion` returns the exact region first ("Asie" no longer includes
+  "Asie centrale"); part of a region name is still accepted when no region has that exact name.
+- `CountryUtils.GetCountryByName` looks for the exact name first, ignoring case, accents and the
+  difference between hyphens and spaces; a country name found inside a longer text must be a whole word.
 - `CountryUtils.GetCountryByPhoneCode("7")` returns Russia.
-- `SerializationUtils.FromJson` reads property names without regard to case.
+- `SerializationUtils.FromJson` reads property names without regard to case, and refuses a JSON
+  object that gives the same property twice. `CreateJsonOptions` does the same.
 - `FileUtils.SanitizeFileName`, `StringUtils.SanitizeForFileName` and `StringUtils.SanitizeForPath`
-  replace the same fixed list of characters on every operating system.
+  replace the same fixed list of characters on every operating system, control characters included
+  (a name made only of white space is no longer returned unchanged by `SanitizeFileName`). A name
+  made only of dots has its dots replaced. `SanitizeForPath` keeps `/`, `\` and the colon of a
+  Windows drive letter; it does not confine a path: `..` segments are kept.
+- `QrCodeUtils.GetCurrencyDescription`: numeric codes 924 (ZWG), 925 (SLE) and 926 (VED) are described
+  correctly.
+- `CryptographyUtils`: `VerifyPassword` and `VerifyHMAC` compare in constant time; `GenerateOTP` and
+  the random string generators draw without modulo bias from the system random number generator.
 
 ### Added
-- 17 countries and territories: Russia, Ukraine, Turkey, Belarus, Moldova, Timor-Leste, Mauritania
+- 18 countries and territories: Russia, Ukraine, Turkey, Belarus, Moldova, Timor-Leste, Mauritania
   (added with the fix below), six Caribbean states, Hong Kong, Macao, Taiwan, Puerto Rico, Kosovo.
 - An xUnit test project, `tests/Kalyxo.Tessera.Core.Tests`, run by continuous integration, which
   fails when fewer tests than expected were executed.

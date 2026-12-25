@@ -19,8 +19,8 @@ public class ValidationUtilsVatTests
         { "EL", "094019245", 8 }, { "EL", "094014201", 8 },
         { "ES", "A28015865", 7 }, { "ES", "A48265169", 7 }, { "ES", "B84818442", 7 },
         { "FI", "01120389", 7 }, { "FI", "19274001", 7 },
-        { "FR", "32123456789", 10 },
-        { "GB", "220430231", 8 }, { "GB", "232177091", 8 },
+        { "FR", "40303265045", 10 }, { "FR", "59542051180", 10 }, { "FR", "03552081317", 10 },
+        { "GB", "220430231", 8 }, { "GB", "232177091", 8 }, { "GB", "117223643", 8 },
         { "HR", "81793146560", 10 }, { "HR", "33392005961", 10 },
         { "HU", "10773381", 7 }, { "HU", "12892312", 7 },
         { "IE", "6388047V", 6 }, { "IE", "9692928F", 6 }, { "IE", "3668997OH", 6 },
@@ -144,5 +144,74 @@ public class ValidationUtilsVatTests
         Assert.False(ValidationUtils.IsValidVatNumber("ESX1234567T"));
         // Organisme public : le contrôle est une lettre.
         Assert.True(ValidationUtils.IsValidVatNumber("ESQ2826000H"));
+    }
+
+    [Theory]
+    [InlineData("DK00000000")]
+    [InlineData("FI00000000")]
+    [InlineData("HU00000000")]
+    [InlineData("LU00000000")]
+    [InlineData("PL0000000000")]
+    [InlineData("PT000000000")]
+    [InlineData("EL000000000")]
+    [InlineData("GB000000000")]
+    [InlineData("IT00000000000")]
+    [InlineData("SE000000000000")]
+    [InlineData("SK0000000000")]
+    [InlineData("NL000000000B00")]
+    [InlineData("IE0000000W")]
+    [InlineData("ES00000000T")]
+    [InlineData("EE000000000")]
+    [InlineData("RO00")]
+    public void IsValidVatNumber_refuse_un_numero_tout_a_zero(string numero)
+    {
+        Assert.False(ValidationUtils.IsValidVatNumber(numero), numero);
+    }
+
+    [Theory]
+    [InlineData("ESK1234567L")]       // Espagne : personnes sans DNI (K, L, M)
+    [InlineData("ESL1234567A")]
+    [InlineData("ESM1234567Z")]
+    [InlineData("IE1A23456B")]        // Irlande : ancienne forme
+    [InlineData("IE8Z49289F")]
+    [InlineData("FR0J123456789")]     // France : clé contenant une lettre
+    [InlineData("FRK7399859412")]
+    [InlineData("GBGD001")]           // Royaume-Uni : administrations
+    [InlineData("GBHA599")]
+    public void IsValidVatNumber_accepte_sur_leur_format_les_familles_sans_cle_prouvee(string numero)
+    {
+        Assert.True(ValidationUtils.IsValidVatNumber(numero), numero);
+        Assert.True(ValidationUtils.IsValidVatNumber(numero, numero.Substring(0, 2)), numero + " avec pays");
+    }
+
+    [Theory]
+    [InlineData("ESK123456L")]        // sept chiffres attendus
+    [InlineData("IE1A2345B")]
+    [InlineData("FRI0123456789")]     // I et O ne sont pas admis dans la clé
+    [InlineData("FRO0123456789")]
+    [InlineData("FRAB12345678")]
+    [InlineData("GBGD500")]           // GD : 000 à 499
+    [InlineData("GBHA499")]           // HA : 500 à 999
+    [InlineData("GBGD01")]
+    public void IsValidVatNumber_refuse_ces_familles_hors_format(string numero)
+    {
+        Assert.False(ValidationUtils.IsValidVatNumber(numero), numero);
+    }
+
+    [Fact]
+    public void IsValidVatNumber_ignore_tous_les_blancs_y_compris_insecables()
+    {
+        Assert.True(ValidationUtils.IsValidVatNumber("FR\u00A040\u202F303\u00A0265\u00A0045"));
+        Assert.True(ValidationUtils.IsValidVatNumber("FR 40\t303 265 045", "FR"));
+    }
+
+    [Fact]
+    public void IsValidVatNumber_sans_prefixe_ni_code_pays_rend_faux()
+    {
+        // Sans préfixe, le pays ne peut pas être deviné : il faut le donner.
+        Assert.False(ValidationUtils.IsValidVatNumber("40303265045"));
+        Assert.True(ValidationUtils.IsValidVatNumber("40303265045", "FR"));
+        Assert.False(ValidationUtils.IsValidVatNumber("A28015865"));
+        Assert.True(ValidationUtils.IsValidVatNumber("A28015865", "ES"));
     }
 }

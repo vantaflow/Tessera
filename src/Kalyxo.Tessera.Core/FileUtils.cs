@@ -529,20 +529,36 @@ namespace Kalyxo.Tessera.Core.Utilities
         }
 
         /// <summary>
-        /// Replaces every forbidden or control character. With keepPathSeparators, '/' and '\\' are left in place.
+        /// Replaces every forbidden or control character.
+        /// Without keepPathSeparators (a file name), a name made only of dots ("." or "..") has its dots replaced too.
+        /// With keepPathSeparators (a path), '/' and '\\' are left in place, and so is the colon of a Windows drive
+        /// letter ("C:\\"). A path is not confined: "../" segments are kept, the caller must check where it points.
         /// </summary>
         internal static string ReplaceForbiddenFileNameChars(string value, char replacement, bool keepPathSeparators)
         {
+            if (!keepPathSeparators && value.All(c => c == '.'))
+                return new string(replacement, value.Length);
+
             var sanitized = new StringBuilder(value.Length);
 
-            foreach (var c in value)
+            for (var i = 0; i < value.Length; i++)
             {
-                var separator = c == '/' || c == '\\';
+                var c = value[i];
+                var kept = keepPathSeparators && (c == '/' || c == '\\' || IsDriveLetterColon(value, i));
                 var forbidden = char.IsControl(c) || Array.IndexOf(ForbiddenFileNameChars, c) >= 0;
-                sanitized.Append(forbidden && !(separator && keepPathSeparators) ? replacement : c);
+                sanitized.Append(forbidden && !kept ? replacement : c);
             }
 
             return sanitized.ToString();
+        }
+
+        // "C:" at the very start of a path, followed by a separator or by nothing
+        private static bool IsDriveLetterColon(string path, int index)
+        {
+            return index == 1
+                && path[1] == ':'
+                && char.IsAsciiLetter(path[0])
+                && (path.Length == 2 || path[2] == '/' || path[2] == '\\');
         }
 
         #endregion
