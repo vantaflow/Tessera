@@ -78,6 +78,21 @@ namespace KBA.CoreUtilities.Utilities
             return string.Empty;
         }
 
+        /// <summary>
+        /// French VAT: 11 digits, the first two being the key
+        /// (12 + 3 × (SIREN mod 97)) mod 97 of the nine-digit SIREN that follows
+        /// </summary>
+        private static bool IsValidFrenchVatKey(string number)
+        {
+            if (!Regex.IsMatch(number, @"^[0-9]{11}$"))
+                return false;
+
+            var key = (number[0] - '0') * 10 + (number[1] - '0');
+            var siren = number.Substring(2);
+
+            return key == (12 + 3 * Mod97(siren)) % 97;
+        }
+
         private static int Mod97(string number)
         {
             var remainder = 0;
@@ -266,26 +281,32 @@ namespace KBA.CoreUtilities.Utilities
 
             vatNumber = vatNumber.Replace(" ", "").Replace("-", "").Replace(".", "").ToUpperInvariant();
 
-            // If no country code provided, try to extract it
-            if (string.IsNullOrWhiteSpace(countryCode) && vatNumber.Length >= 2)
-            {
-                if (char.IsLetter(vatNumber[0]) && char.IsLetter(vatNumber[1]))
-                {
-                    countryCode = vatNumber.Substring(0, 2);
-                    vatNumber = vatNumber.Substring(2);
-                }
-            }
+            var hasPrefix = vatNumber.Length >= 2 && char.IsLetter(vatNumber[0]) && char.IsLetter(vatNumber[1]);
 
             if (string.IsNullOrWhiteSpace(countryCode))
-                return false;
+            {
+                // No country code provided: the two-letter prefix is the country
+                if (!hasPrefix)
+                    return false;
 
-            countryCode = countryCode.ToUpperInvariant();
+                countryCode = vatNumber.Substring(0, 2);
+                vatNumber = vatNumber.Substring(2);
+            }
+            else
+            {
+                countryCode = countryCode.Trim().ToUpperInvariant();
+
+                // The prefix is removed only when it matches the country code;
+                // a prefix from another country is left in place and fails the format check
+                if (hasPrefix && vatNumber.StartsWith(countryCode, StringComparison.Ordinal))
+                    vatNumber = vatNumber.Substring(2);
+            }
 
             // Basic format validation by country
             switch (countryCode)
             {
-                case "FR": // France: FR + 11 digits (2 letters/digits + 9 digits)
-                    return Regex.IsMatch(vatNumber, @"^[A-Z0-9]{2}\d{9}$");
+                case "FR": // France: FR + 2-digit key + 9-digit SIREN
+                    return IsValidFrenchVatKey(vatNumber);
                 
                 case "DE": // Germany: DE + 9 digits
                     return Regex.IsMatch(vatNumber, @"^\d{9}$");

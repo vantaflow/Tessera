@@ -12,7 +12,7 @@ permissions:
 env:
   SOLUTION: KBACoreUtilities.sln
   # Nombre minimal de tests réellement exécutés. Ne jamais le baisser.
-  SEUIL_TESTS: 54
+  SEUIL_TESTS: 58
 
 jobs:
   build-test:

@@ -16,6 +16,7 @@ namespace KBA.CoreUtilities.Utilities
         private static readonly JsonSerializerOptions DefaultJsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true,
             WriteIndented = true,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             Converters = { new JsonStringEnumConverter() }
@@ -24,6 +25,7 @@ namespace KBA.CoreUtilities.Utilities
         private static readonly JsonSerializerOptions CompactJsonOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            PropertyNameCaseInsensitive = true,
             WriteIndented = false,
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
             Converters = { new JsonStringEnumConverter() }

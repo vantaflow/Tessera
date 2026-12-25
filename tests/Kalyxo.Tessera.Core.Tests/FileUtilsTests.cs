@@ -75,4 +75,41 @@ public class FileUtilsTests
             Directory.Delete(chemin);
         }
     }
+
+    // Liste de référence écrite en dur : la même sur tout système.
+    private const string CaracteresInterdits = "<>:\"/\\|?*";
+
+    [Fact]
+    public void SanitizeFileName_remplace_etoile_et_point_d_interrogation()
+    {
+        Assert.Equal("my_file_name.txt", FileUtils.SanitizeFileName("my*file?name.txt"));
+    }
+
+    [Fact]
+    public void SanitizeFileName_retire_chaque_caractere_de_la_liste_fixe()
+    {
+        var interdits = CaracteresInterdits.ToList();
+        interdits.AddRange(Enumerable.Range(0, 32).Select(code => (char)code));
+        interdits.Add((char)127);
+
+        foreach (var caractere in interdits)
+        {
+            Assert.Equal("a_b", FileUtils.SanitizeFileName("a" + caractere + "b"));
+        }
+    }
+
+    [Fact]
+    public void SanitizeFileName_rend_un_nom_sain_inchange()
+    {
+        Assert.Equal("rapport-2024_v2 (final).txt", FileUtils.SanitizeFileName("rapport-2024_v2 (final).txt"));
+        Assert.Equal("été.txt", FileUtils.SanitizeFileName("été.txt"));
+    }
+
+    [Fact]
+    public void SanitizeFileName_null_et_vide_rendus_tels_quels_controle_remplace()
+    {
+        Assert.Null(FileUtils.SanitizeFileName(null!));
+        Assert.Equal("", FileUtils.SanitizeFileName(""));
+        Assert.Equal("__", FileUtils.SanitizeFileName("\t\n"));
+    }
 }

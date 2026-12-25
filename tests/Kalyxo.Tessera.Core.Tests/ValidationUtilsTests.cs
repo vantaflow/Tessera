@@ -59,4 +59,72 @@ public class ValidationUtilsTests
         Assert.True(ValidationUtils.IsValidMacAddress("00:1B:63:84:45:E6"));
         Assert.False(ValidationUtils.IsValidMacAddress("00:1B:63:84:45"));
     }
+
+    // Clé de TVA française = (12 + 3 × (SIREN mod 97)) mod 97, sur deux chiffres.
+    private static readonly string[] TvaFrancaisesJustes = { "FR32123456789", "FR15345678901", "FR03123456844" };
+    private static readonly string[] TvaFrancaisesFausses = { "FR12345678901", "FR33123456789", "FR31123456789" };
+    private static readonly string?[] CodesPaysFrance = { null, "FR", "fr" };
+
+    [Fact]
+    public void IsValidVatNumber_FR_cle_juste_vrai_avec_ou_sans_code_pays()
+    {
+        foreach (var numero in TvaFrancaisesJustes)
+        {
+            foreach (var pays in CodesPaysFrance)
+            {
+                Assert.True(ValidationUtils.IsValidVatNumber(numero, pays), $"{numero} / {pays ?? "sans pays"}");
+            }
+        }
+    }
+
+    [Fact]
+    public void IsValidVatNumber_FR_cle_fausse_faux_avec_ou_sans_code_pays()
+    {
+        foreach (var numero in TvaFrancaisesFausses)
+        {
+            foreach (var pays in CodesPaysFrance)
+            {
+                Assert.False(ValidationUtils.IsValidVatNumber(numero, pays), $"{numero} / {pays ?? "sans pays"}");
+            }
+        }
+    }
+
+    [Fact]
+    public void IsValidVatNumber_FR_ignore_espaces_points_tirets_et_casse()
+    {
+        Assert.True(ValidationUtils.IsValidVatNumber("fr 32 123.456-789"));
+        Assert.True(ValidationUtils.IsValidVatNumber("fr 32 123.456-789", "FR"));
+    }
+
+    [Fact]
+    public void IsValidVatNumber_FR_refuse_les_formes_incompletes()
+    {
+        var incompletes = new[] { "FR123456789", "FR3212345678", "FR321234567890", "FRAB123456789" };
+
+        foreach (var numero in incompletes)
+        {
+            Assert.False(ValidationUtils.IsValidVatNumber(numero), numero);
+            Assert.False(ValidationUtils.IsValidVatNumber(numero, "FR"), numero + " / FR");
+        }
+    }
+
+    [Fact]
+    public void IsValidVatNumber_refuse_un_prefixe_qui_contredit_le_code_pays()
+    {
+        Assert.False(ValidationUtils.IsValidVatNumber("DE123456789", "FR"));
+        Assert.False(ValidationUtils.IsValidVatNumber("FR32123456789", "DE"));
+    }
+
+    [Fact]
+    public void IsValidVatNumber_meme_resultat_avec_ou_sans_code_pays_hors_France()
+    {
+        Assert.True(ValidationUtils.IsValidVatNumber("DE123456789"));
+        Assert.True(ValidationUtils.IsValidVatNumber("DE123456789", "DE"));
+        Assert.True(ValidationUtils.IsValidVatNumber("ATU12345678"));
+        Assert.True(ValidationUtils.IsValidVatNumber("ATU12345678", "AT"));
+        Assert.True(ValidationUtils.IsValidVatNumber("NL123456789B01"));
+        Assert.True(ValidationUtils.IsValidVatNumber("NL123456789B01", "NL"));
+        Assert.False(ValidationUtils.IsValidVatNumber("DE12345678"));
+        Assert.False(ValidationUtils.IsValidVatNumber("DE12345678", "DE"));
+    }
 }

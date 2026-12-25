@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Xml.Linq;
 using KBA.CoreUtilities.Utilities;
 
 namespace Kalyxo.Tessera.Core.Tests;
@@ -64,9 +65,63 @@ public class SerializationUtilsTests
         Assert.Equal(123, copie.Value);
     }
 
-    private sealed class Article
+    public sealed class Article
     {
         public string Name { get; set; } = "";
         public int Value { get; set; }
+    }
+
+    [Fact]
+    public void FromJson_rend_un_objet_type_avec_ses_valeurs()
+    {
+        var article = SerializationUtils.FromJson<Article>("{\"name\":\"Test\",\"value\":123}");
+
+        Assert.NotNull(article);
+        Assert.Equal("Test", article.Name);
+        Assert.Equal(123, article.Value);
+    }
+
+    [Fact]
+    public void FromJson_vers_object_rend_un_JsonElement_lisible()
+    {
+        var resultat = SerializationUtils.FromJson<object>("{\"Name\":\"Test\",\"Value\":123}");
+
+        var element = Assert.IsType<JsonElement>(resultat);
+        Assert.Equal(JsonValueKind.Object, element.ValueKind);
+        Assert.Equal("Test", element.GetProperty("Name").GetString());
+        Assert.Equal(123, element.GetProperty("Value").GetInt32());
+    }
+
+    [Fact]
+    public void FromJson_lit_les_cles_sans_tenir_compte_de_la_casse()
+    {
+        var article = SerializationUtils.FromJson<Article>("{\"Name\":\"Test\",\"VALUE\":123}");
+
+        Assert.NotNull(article);
+        Assert.Equal("Test", article.Name);
+        Assert.Equal(123, article.Value);
+    }
+
+    [Fact]
+    public void ToXml_serialise_un_type_nomme()
+    {
+        var xml = SerializationUtils.ToXml(new Article { Name = "Test", Value = 123 });
+
+        var racine = XDocument.Parse(xml).Root;
+        Assert.NotNull(racine);
+        Assert.Equal("Article", racine.Name.LocalName);
+        Assert.Equal("Test", racine.Element("Name")?.Value);
+        Assert.Equal("123", racine.Element("Value")?.Value);
+
+        var relu = SerializationUtils.FromXml<Article>(xml);
+        Assert.NotNull(relu);
+        Assert.Equal("Test", relu.Name);
+        Assert.Equal(123, relu.Value);
+    }
+
+    [Fact]
+    public void ToXml_refuse_un_type_anonyme()
+    {
+        Assert.Throws<InvalidOperationException>(() => SerializationUtils.ToXml(new { Name = "Test", Value = 123 }));
     }
 }

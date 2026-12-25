@@ -513,20 +513,24 @@ namespace KBA.CoreUtilities.Utilities
             return path;
         }
 
+        // Same list on every operating system: the characters Windows forbids in a file name
+        private static readonly char[] ForbiddenFileNameChars = { '<', '>', ':', '"', '/', '\\', '|', '?', '*' };
+
         /// <summary>
-        /// Sanitizes file name (removes invalid characters)
+        /// Sanitizes file name: replaces forbidden and control characters with an underscore.
+        /// The result does not depend on the operating system.
         /// </summary>
         public static string SanitizeFileName(string fileName)
         {
-            if (string.IsNullOrWhiteSpace(fileName))
+            if (string.IsNullOrEmpty(fileName))
                 return fileName;
 
-            var invalidChars = Path.GetInvalidFileNameChars();
-            var sanitized = new StringBuilder(fileName);
+            var sanitized = new StringBuilder(fileName.Length);
 
-            foreach (var c in invalidChars)
+            foreach (var c in fileName)
             {
-                sanitized.Replace(c, '_');
+                var forbidden = char.IsControl(c) || Array.IndexOf(ForbiddenFileNameChars, c) >= 0;
+                sanitized.Append(forbidden ? '_' : c);
             }
 
             return sanitized.ToString();
