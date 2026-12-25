@@ -187,4 +187,14 @@ public class BankCodesTests
     {
         Assert.Equal(BankCodeError.Checksum, BankCodes.CheckIban(iban));
     }
+
+    [Fact]
+    public void IsCountry_connait_les_codes_ISO_en_capitales()
+    {
+        Assert.True(BankCodes.IsCountry("SN"));
+        Assert.True(BankCodes.IsCountry("XK"));
+        Assert.False(BankCodes.IsCountry("ZZ"));
+        Assert.False(BankCodes.IsCountry("sn"));
+        Assert.False(BankCodes.IsCountry(null!));
+    }
 }

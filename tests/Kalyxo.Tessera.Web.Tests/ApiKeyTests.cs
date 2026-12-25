@@ -113,9 +113,14 @@ public class ApiKeyTests
 
         var liste = Commande(serveur.Options, false, "keys", "list");
         Assert.Contains("1\t" + cle.Substring(0, 12) + "…\tApplication caisse\t", liste.Sortie);
+        Assert.EndsWith("\tactive", liste.Sortie.TrimEnd());
         Assert.DoesNotContain(cle, liste.Sortie);
 
-        Assert.Equal(0, Commande(serveur.Options, false, "keys", "revoke", "1").Code);
+        Assert.Contains("plus jamais affichée", creation.Erreur);
+        Assert.Equal(0, Commande(serveur.Options, false, "keys", "create", new string('a', 80)).Code);
+        Assert.Equal(2, Commande(serveur.Options, false, "keys", "create", new string('a', 81)).Code);
+
+        Assert.Contains("Clé 1 révoquée.", Commande(serveur.Options, false, "keys", "revoke", "1").Sortie);
         Assert.Contains("révoquée le", Commande(serveur.Options, false, "keys", "list").Sortie);
         Assert.Equal(2, Commande(serveur.Options, false, "keys", "revoke", "1").Code);
     }

@@ -94,6 +94,7 @@ public class DecimalUtilsVatTests
     [InlineData("1000.555", "20", 2, "amount")]
     [InlineData("1000.5", "20", 0, "amount")]
     [InlineData("1000000000000000", "20", 2, "amount")]
+    [InlineData("-1000000000000000", "20", 2, "amount")]
     [InlineData("-79228162514264337593543950335", "20", 2, "amount")]
     [InlineData("1000", "-0.01", 2, "rate")]
     [InlineData("1000", "100.01", 2, "rate")]
