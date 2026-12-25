@@ -14,7 +14,13 @@ permissions:
 jobs:
   stryker:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
+
+    # Un job par fichier, en parallèle : la durée totale est celle du fichier le plus long.
+    strategy:
+      fail-fast: false
+      matrix:
+        fichier: [VatRules, ValidationUtils, CountryUtils, FileUtils, CryptographyUtils]
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -32,11 +38,7 @@ jobs:
         run: >
           dotnet stryker
           --project Kalyxo.Tessera.Core.csproj
-          --mutate "**/VatRules.cs"
-          --mutate "**/ValidationUtils.cs"
-          --mutate "**/CountryUtils.cs"
-          --mutate "**/FileUtils.cs"
-          --mutate "**/CryptographyUtils.cs"
+          --mutate "**/${{ matrix.fichier }}.cs"
           --reporter cleartext
           --reporter json
           --reporter html
@@ -46,5 +48,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: stryker-report
+          name: stryker-report-${{ matrix.fichier }}
           path: tests/Kalyxo.Tessera.Core.Tests/StrykerOutput/

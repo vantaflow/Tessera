@@ -233,4 +233,59 @@ public class ValidationUtilsVatTests
         Assert.True(ValidationUtils.IsValidVatNumber("GBHA500"));
         Assert.True(ValidationUtils.IsValidVatNumber("GBHA999"));
     }
+
+    [Theory]
+    [InlineData("AT", "X13585627")]            // la lettre U est obligatoire
+    [InlineData("AT", "U135856271")]
+    [InlineData("AT", "U1358562A")]
+    [InlineData("BE", "2032013408")]           // clé juste, mais premier chiffre ni 0 ni 1
+    [InlineData("BE", "020320134")]
+    [InlineData("CY", "1BCDEFGHX")]
+    [InlineData("CY", "123456789X")]
+    [InlineData("EE", "12345678A")]
+    [InlineData("ES", "A2801586")]
+    [InlineData("ES", "A2801X865")]
+    [InlineData("ES", "T28015865")]            // T n'est pas une lettre de société
+    [InlineData("ES", "K123456XL")]            // personnes sans DNI : sept chiffres puis une lettre
+    [InlineData("ES", "K12345671")]
+    [InlineData("IE", "638804V")]
+    [InlineData("IE", "AA23456B")]             // ancienne forme : un chiffre, une lettre, cinq chiffres, une lettre
+    [InlineData("IE", "1A2345XB")]
+    [InlineData("IE", "1A234567")]
+    [InlineData("IE", "1A23456BC")]
+    [InlineData("IE", "63880X7V")]
+    [InlineData("IE", "3668997O1")]            // la seconde lettre ne peut pas être un chiffre
+    [InlineData("NL", "004495445A01")]
+    [InlineData("NL", "004495445B011")]
+    [InlineData("NL", "004495445B0X")]
+    [InlineData("NL", "00449544XB01")]
+    [InlineData("PT", "50069725")]
+    [InlineData("PT", "50069725A")]
+    public void IsValidVatNumber_refuse_une_forme_fausse_meme_proche_d_un_numero_juste(string pays, string numero)
+    {
+        Assert.False(ValidationUtils.IsValidVatNumber(pays + numero), pays + numero);
+        Assert.False(ValidationUtils.IsValidVatNumber(numero, pays), $"{numero} / {pays}");
+    }
+
+    [Theory]
+    [InlineData("ES01234567L")]                // numéros de personne commençant par 0 et par 9
+    [InlineData("ES98765432M")]
+    [InlineData("IE6388047VW")]                // W compte pour zéro dans la clé
+    [InlineData("PT500100080")]                // clé calculée égale à 10, écrite 0
+    public void IsValidVatNumber_accepte_les_valeurs_limites_des_cles(string numero)
+    {
+        Assert.True(ValidationUtils.IsValidVatNumber(numero), numero);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("-.-")]                        // plus rien une fois les séparateurs retirés
+    [InlineData("F")]
+    [InlineData("FR")]
+    public void IsValidVatNumber_refuse_un_texte_vide_ou_reduit_au_prefixe(string numero)
+    {
+        Assert.False(ValidationUtils.IsValidVatNumber(numero));
+        Assert.False(ValidationUtils.IsValidVatNumber(numero, "FR"));
+    }
 }

@@ -104,4 +104,46 @@ public class CryptographyUtilsTests
 
         Assert.Equal("0123456789", new string(chiffres.OrderBy(c => c).ToArray()));
     }
+
+    private const string LettresEtChiffres = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    private const string Symboles = "!@#$%^&*()_+-=[]{}|;:,.<>?";
+
+    // 20 000 tirages : la chance qu'un caractère possible n'apparaisse pas est négligeable (moins de 10^-90).
+    private const int GrandNombre = 20_000;
+
+    private static string CaracteresDistincts(string texte)
+    {
+        return new string(texte.Distinct().OrderBy(c => c).ToArray());
+    }
+
+    [Fact]
+    public void GenerateRandomString_tire_exactement_dans_le_jeu_de_caracteres_demande()
+    {
+        var simple = CryptographyUtils.GenerateRandomString(GrandNombre);
+        var avecSymboles = CryptographyUtils.GenerateRandomString(GrandNombre, includeSpecialChars: true);
+
+        Assert.Equal(GrandNombre, simple.Length);
+        Assert.Equal(CaracteresDistincts(LettresEtChiffres), CaracteresDistincts(simple));
+        Assert.Equal(GrandNombre, avecSymboles.Length);
+        Assert.Equal(CaracteresDistincts(LettresEtChiffres + Symboles), CaracteresDistincts(avecSymboles));
+    }
+
+    [Fact]
+    public void HashPassword_refuse_un_mot_de_passe_vide()
+    {
+        var erreur = Assert.Throws<ArgumentException>(() => CryptographyUtils.HashPassword(""));
+
+        Assert.Equal("password", erreur.ParamName);
+    }
+
+    [Fact]
+    public void VerifyPassword_et_VerifyHMAC_rendent_faux_sans_mot_de_passe_sans_message_ou_sans_cle()
+    {
+        var hache = CryptographyUtils.HashPassword("TestPassword123");
+        var hmac = CryptographyUtils.GenerateHMAC("message", "secret");
+
+        Assert.False(CryptographyUtils.VerifyPassword("", hache));
+        Assert.False(CryptographyUtils.VerifyHMAC("", hmac, "secret"));
+        Assert.False(CryptographyUtils.VerifyHMAC("message", hmac, ""));
+    }
 }

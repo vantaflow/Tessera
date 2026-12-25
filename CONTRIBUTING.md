@@ -41,7 +41,7 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 
 ### Prerequisites
 
-- .NET 6.0 SDK or higher
+- The .NET SDK listed in `global.json` (.NET 10)
 - Visual Studio 2022 / VS Code / Rider
 - Git
 
