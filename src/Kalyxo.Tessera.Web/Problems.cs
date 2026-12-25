@@ -1,0 +1,51 @@
+using Microsoft.AspNetCore.Diagnostics;
+
+namespace Kalyxo.Tessera.Web;
+
+/// <summary>
+/// Réponses d'erreur, toutes au format application/problem+json avec un code stable.
+/// </summary>
+public static class Problems
+{
+    public static IResult Create(int status, string code, string title, IDictionary<string, string[]>? errors = null)
+    {
+        var extensions = new Dictionary<string, object?> { ["code"] = code };
+        if (errors != null)
+            extensions["errors"] = errors;
+
+        return Results.Problem(statusCode: status, title: title, extensions: extensions);
+    }
+
+    /// <summary>Demande mal formée : un message par champ.</summary>
+    public static IResult Invalid(string field, string message)
+    {
+        return Create(StatusCodes.Status400BadRequest, "invalid_request", "The request is invalid.",
+            new Dictionary<string, string[]> { [field] = [message] });
+    }
+
+    public static IResult FromStatus(int status)
+    {
+        return status switch
+        {
+            StatusCodes.Status400BadRequest => Create(status, "invalid_request", "The request is not valid JSON, or has a missing, unknown or repeated property."),
+            StatusCodes.Status401Unauthorized => Create(status, "invalid_key", "The API key is missing, unknown or revoked."),
+            StatusCodes.Status404NotFound => Create(status, "not_found", "Not found."),
+            StatusCodes.Status405MethodNotAllowed => Create(status, "method_not_allowed", "This method is not allowed on this route."),
+            StatusCodes.Status413PayloadTooLarge => Create(status, "too_large", "The request body is too large."),
+            StatusCodes.Status415UnsupportedMediaType => Create(status, "unsupported_media_type", "The body must be application/json."),
+            StatusCodes.Status429TooManyRequests => Create(status, "rate_limited", "Too many requests."),
+            StatusCodes.Status503ServiceUnavailable => Create(status, "unavailable", "The service is unavailable."),
+            _ => Create(status, "error", "The request failed.")
+        };
+    }
+
+    /// <summary>Une exception ne sort jamais telle quelle : seule son type est journalisé, jamais une valeur soumise.</summary>
+    public static Task WriteException(HttpContext context)
+    {
+        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+        if (exception is BadHttpRequestException bad)
+            return FromStatus(bad.StatusCode).ExecuteAsync(context);
+
+        return Create(StatusCodes.Status500InternalServerError, "internal_error", "An unexpected error occurred.").ExecuteAsync(context);
+    }
+}

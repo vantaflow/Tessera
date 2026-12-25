@@ -167,3 +167,6 @@ BenchmarkDotNet.Artifacts/
 
 # Site de référence généré
 /site/
+
+# Service publié
+/publication/
