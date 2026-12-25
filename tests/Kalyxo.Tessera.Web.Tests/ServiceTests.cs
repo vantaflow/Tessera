@@ -136,4 +136,19 @@ public class ServiceTests
         await VerifierErreur(await serveur.Client.GetAsync("/health"), HttpStatusCode.ServiceUnavailable, "unavailable");
         Assert.False(File.Exists(serveur.DatabasePath));
     }
+
+    [Fact]
+    public async Task Une_base_supprimee_pendant_que_le_service_tourne_est_signalee()
+    {
+        // Windows refuse de supprimer un fichier ouvert : le cas n'y existe pas
+        if (OperatingSystem.IsWindows())
+            return;
+
+        await using var serveur = await TestServer.StartAsync();
+        Assert.Equal(HttpStatusCode.OK, (await serveur.Client.GetAsync("/health")).StatusCode);
+
+        File.Delete(Path.Combine(serveur.Options.DataDirectory, "comptes.db"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await serveur.Client.GetAsync("/health")).StatusCode);
+    }
 }

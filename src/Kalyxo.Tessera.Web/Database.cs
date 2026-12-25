@@ -92,6 +92,10 @@ public sealed class Database
 
     public bool IsReachable()
     {
+        // Une connexion gardée ouverte lit encore un fichier supprimé : sa présence se vérifie à part
+        if (!File.Exists(FilePath))
+            return false;
+
         try
         {
             using var connection = Open();

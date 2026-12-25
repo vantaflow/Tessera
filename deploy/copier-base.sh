@@ -25,7 +25,7 @@ trap 'rm -f "$nom.partiel" "$nom.partiel-journal"' EXIT
 find "$copies" -maxdepth 1 -name '*.partiel*' -mmin +60 -exec rm -f {} +
 
 # Le nom définitif n'apparaît qu'une fois la copie vérifiée
-sqlite3 "$base" ".timeout 10000" "VACUUM INTO '$nom.partiel';"
+sqlite3 -cmd ".timeout 10000" "$base" "VACUUM INTO '$nom.partiel';"
 etat=$(sqlite3 "$nom.partiel" "PRAGMA integrity_check;")
 if [ "$etat" != "ok" ]; then
   echo "Copie refusée : $etat" >&2
