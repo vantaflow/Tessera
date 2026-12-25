@@ -40,28 +40,31 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
     public const int PerDay = 100;
     public const int ReservedForAccounts = 30;
 
-    private readonly System.Threading.Channels.Channel<(string Email, bool French)> _queue =
-        System.Threading.Channels.Channel.CreateBounded<(string, bool)>(200);
+    /// <summary>En plus, pour les appareils déjà connectés : des inconnus ne peuvent pas les priver de lien.</summary>
+    public const int ReservedForDevices = 50;
+
+    private readonly System.Threading.Channels.Channel<(string Email, bool French, bool IsKnownDevice)> _queue =
+        System.Threading.Channels.Channel.CreateBounded<(string, bool, bool)>(200);
 
     /// <summary>
-    /// Faux si l'envoi n'est pas réglé, ou si la limite du jour est atteinte. Un envoi raté, lui, ne se dit pas : inscriptions fermées, seul un compte existant
+    /// Faux si l'envoi n'est pas réglé. Un envoi raté ou la limite du jour ne se disent pas : inscriptions fermées, seul un compte existant
     /// en déclenche un, et l'écran révélerait donc ce compte. Il va au journal, que la surveillance lit.
     /// </summary>
-    public bool IsAvailable => sender.IsConfigured && accounts.MailsToday() < PerDay;
+    public bool IsAvailable => sender.IsConfigured;
 
     /// <summary>Faux aussi quand la part du jour des nouveaux est épuisée : autant le dire avant.</summary>
     public bool AcceptsSignups => options.SignupsOpen && accounts.MailsToday() < PerDay - ReservedForAccounts;
 
     /// <returns>Faux si la file est pleine.</returns>
-    public bool Enqueue(string email, bool french) => _queue.Writer.TryWrite((email, french));
+    public bool Enqueue(string email, bool french, bool isKnownDevice) => _queue.Writer.TryWrite((email, french, isKnownDevice));
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await foreach (var (email, french) in _queue.Reader.ReadAllAsync(stoppingToken))
+        await foreach (var (email, french, isKnownDevice) in _queue.Reader.ReadAllAsync(stoppingToken))
         {
             try
             {
-                await Handle(email, french, stoppingToken);
+                await Handle(email, french, isKnownDevice, stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
             {
@@ -70,10 +73,10 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
         }
     }
 
-    private async Task Handle(string email, bool french, CancellationToken stop)
+    private async Task Handle(string email, bool french, bool isKnownDevice, CancellationToken stop)
     {
         var isKnown = accounts.Find(email) != null;
-        if ((!isKnown && !options.SignupsOpen) || !HasBudget(isKnown))
+        if ((!isKnown && !options.SignupsOpen) || !HasBudget(isKnown, isKnown && isKnownDevice))
             return;
 
         // Le compte peut avoir été supprimé à l'instant : son adresse ne doit pas revenir dans la base
@@ -120,9 +123,10 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
     }
 
     // Une part du jour reste aux comptes existants : des inconnus ne peuvent pas empêcher un client de se connecter
-    private bool HasBudget(bool isKnown)
+    private bool HasBudget(bool isKnown, bool isKnownDevice)
     {
-        if (accounts.TakeMail(isKnown ? PerDay : PerDay - ReservedForAccounts))
+        var limit = isKnown ? PerDay : PerDay - ReservedForAccounts;
+        if (accounts.TakeMail(isKnownDevice ? PerDay + ReservedForDevices : limit))
             return true;
 
         LogBudget(logger);

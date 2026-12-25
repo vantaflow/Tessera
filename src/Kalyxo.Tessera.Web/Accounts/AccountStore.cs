@@ -322,6 +322,17 @@ public sealed class AccountStore(Database database, TimeProvider clock)
         command.ExecuteNonQuery();
     }
 
+    /// <summary>
+    /// Preuve qu'un appareil s'est déjà connecté à ce compte. Elle n'ouvre rien : elle permet seulement de demander un lien
+    /// quand des inconnus ont épuisé les demandes pour cette adresse.
+    /// </summary>
+    public string DeviceProof(string email) => Base64Url.EncodeToString(EmailHash("appareil " + email));
+
+    public bool IsKnownDevice(string? proof, string email)
+    {
+        return proof != null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(proof), Encoding.UTF8.GetBytes(DeviceProof(email)));
+    }
+
     // Le secret est hors de la base, donc hors des copies : l'empreinte ne permet pas de retrouver une adresse en les essayant
     private byte[] EmailHash(string email)
     {
@@ -332,14 +343,18 @@ public sealed class AccountStore(Database database, TimeProvider clock)
             if (!OperatingSystem.IsWindows())
                 options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
+            // Écrit à part puis renommé : un appel simultané ne lit jamais un secret à moitié écrit
+            var draft = path + "." + Guid.NewGuid().ToString("N");
+            using (var file = new FileStream(draft, options))
+                file.Write(RandomNumberGenerator.GetBytes(SecretBytes));
+
             try
             {
-                using var file = new FileStream(path, options);
-                file.Write(RandomNumberGenerator.GetBytes(SecretBytes));
+                File.Move(draft, path, overwrite: false);
             }
             catch (IOException) when (File.Exists(path))
             {
-                // Un autre appel vient de le créer
+                File.Delete(draft);          // un autre appel vient de le créer
             }
         }
 

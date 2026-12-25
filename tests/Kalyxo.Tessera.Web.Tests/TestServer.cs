@@ -67,20 +67,25 @@ public sealed class TestServer : IAsyncDisposable
     // Les cookies « Secure » ne partent pas en HTTP simple : le visiteur les tient lui-même, comme Caddy les verrait
     private sealed class Visitor(string? origine) : DelegatingHandler
     {
-        private string? _cookie;
+        private readonly Dictionary<string, string> _cookies = [];
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (_cookie != null)
-                request.Headers.TryAddWithoutValidation("Cookie", _cookie);
+            if (_cookies.Count > 0)
+                request.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", _cookies.Select(cookie => cookie.Key + "=" + cookie.Value)));
             if (origine != null && request.Method == HttpMethod.Post)
                 request.Headers.TryAddWithoutValidation("Origin", origine);
 
             var response = await base.SendAsync(request, cancellationToken);
             if (response.Headers.TryGetValues("Set-Cookie", out var cookies))
             {
-                var pair = cookies.Single().Split(';')[0];
-                _cookie = pair.EndsWith('=') ? null : pair;
+                foreach (var pair in cookies.Select(cookie => cookie.Split(';')[0].Split('=', 2)))
+                {
+                    if (pair[1].Length == 0)
+                        _cookies.Remove(pair[0]);
+                    else
+                        _cookies[pair[0]] = pair[1];
+                }
             }
 
             return response;

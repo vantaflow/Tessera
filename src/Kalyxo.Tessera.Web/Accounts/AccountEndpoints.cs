@@ -8,7 +8,9 @@ public static class AccountEndpoints
     public const int MaxKeyName = 80;
 
     private const string Cookie = "__Host-tessera";
+    private const string DeviceCookie = "__Host-tessera-appareil";
     private const long MaxFormSize = 4096;
+    private static readonly TimeSpan DeviceLifetime = TimeSpan.FromDays(365);
 
     public static void AddAccounts(this IServiceCollection services)
     {
@@ -103,7 +105,7 @@ public static class AccountEndpoints
             error == null ? StatusCodes.Status200OK : StatusCodes.Status400BadRequest);
     }
 
-    private static async Task<IResult> AskLink(HttpContext context, LinkMailer mailer, RequestLimits limits)
+    private static async Task<IResult> AskLink(HttpContext context, AccountStore accounts, LinkMailer mailer, RequestLimits limits)
     {
         var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var typed = form["email"].ToString();
@@ -114,11 +116,12 @@ public static class AccountEndpoints
         if (!mailer.IsAvailable)
             return Show(context, view => (view.Title("Connexion indisponible", "Sign-in unavailable"), view.Unavailable()), StatusCodes.Status503ServiceUnavailable);
 
-        if (!limits.Allow(email, RequestLimits.OriginOf(context)))
+        var isKnownDevice = accounts.IsKnownDevice(context.Request.Cookies[DeviceCookie], email);
+        if (!limits.Allow(email, RequestLimits.OriginOf(context), isKnownDevice))
             return Show(context, view => (view.Title("Trop de demandes", "Too many requests"), view.TooManyRequests()), StatusCodes.Status429TooManyRequests);
 
         // Rien ici ne dépend de l'existence du compte : la suite se passe dans la file
-        return mailer.Enqueue(email, Layout.IsFrench(context.Request))
+        return mailer.Enqueue(email, Layout.IsFrench(context.Request), isKnownDevice)
             ? Show(context, view => (view.Title("Lien envoyé", "Link sent"), view.LinkSent(email)))
             : Show(context, view => (view.Title("Connexion indisponible", "Sign-in unavailable"), view.Unavailable()), StatusCodes.Status503ServiceUnavailable);
     }
@@ -157,6 +160,7 @@ public static class AccountEndpoints
             return Show(context, view => (view.Title("Lien expiré", "Link expired"), view.LinkOver()), StatusCodes.Status410Gone);
 
         context.Response.Cookies.Append(Cookie, session, CookieOptions(AccountStore.SessionLifetime));
+        context.Response.Cookies.Append(DeviceCookie, accounts.DeviceProof(accounts.FindBySession(session)!.Email), CookieOptions(DeviceLifetime));
         return ToHome(context);
     }
 
@@ -232,6 +236,7 @@ public static class AccountEndpoints
 
         accounts.Delete(account.Id);
         context.Response.Cookies.Delete(Cookie, CookieOptions(null));
+        context.Response.Cookies.Delete(DeviceCookie, CookieOptions(null));
         return Show(context, view => (view.Title("Compte supprimé", "Account deleted"), view.Deleted()));
     }
 

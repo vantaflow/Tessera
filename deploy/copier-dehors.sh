@@ -11,14 +11,14 @@ jours=29
 code=0
 
 # Le dossier n'existe pas encore à la première copie, et rclone refuserait alors d'y faire le ménage
-rclone mkdir "$destination" --log-level ERROR
+rclone mkdir "$destination" --log-level ERROR || code=1
 
 # D'abord les copies trop vieilles, même si celle du jour manque : une adresse supprimée ne reste pas. Un ménage raté
 # n'empêche pas la copie du jour de partir, mais la tâche finit en erreur.
 rclone delete "$destination" --include "/comptes-*.db" --min-age "${jours}d" --drive-use-trash=false --log-level ERROR || code=1
 
 # Sans cette liste (numéros et dates, sans adresse), une base restaurée ici ferait revivre les comptes supprimés depuis
-[ ! -f "$1/comptes-supprimes.txt" ] || rclone copyto "$1/comptes-supprimes.txt" "$destination/comptes-supprimes.txt" --log-level ERROR
+[ ! -f "$1/comptes-supprimes.txt" ] || rclone copyto "$1/comptes-supprimes.txt" "$destination/comptes-supprimes.txt" --log-level ERROR || code=1
 
 derniere=$(find "$copies" -maxdepth 1 -name 'comptes-*.db' | sort | tail -1)
 [ -n "$derniere" ] || { echo "Aucune copie à envoyer." >&2; exit 1; }
@@ -36,5 +36,5 @@ rclone lsf "$destination" --files-only | grep '^comptes-.*\.db$' | sort -r | tai
   rclone deletefile "$destination/$ancienne" --drive-use-trash=false --log-level ERROR
 done
 echo "Copie hors du serveur vérifiée : $nom"
-[ "$code" -eq 0 ] || echo "Le ménage des copies trop vieilles a échoué." >&2
+[ "$code" -eq 0 ] || echo "La copie est partie, mais le ménage ou la liste des comptes supprimés a échoué." >&2
 exit "$code"

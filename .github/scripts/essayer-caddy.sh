@@ -23,7 +23,8 @@ echo '<h1>arrêt</h1>' > "$essai/site/arret.html"
 verifier() { if ! "${@:2}"; then echo "ÉCHEC : $1" >&2; cat "$essai/journal" >&2; exit 1; fi; echo "ok : $1"; }
 absent() { ! grep -q -- "$1" "$essai/journal"; }
 
-caddy version
+version=$(caddy version)
+[[ "$version" == *2.6.2* ]] || { echo "Cet essai vaut pour Caddy 2.6.2, celui du serveur ; ici : $version" >&2; exit 1; }
 XDG_DATA_HOME="$essai" XDG_CONFIG_HOME="$essai" caddy run --config "$essai/Caddyfile" --adapter caddyfile > "$essai/journal" 2>&1 &
 caddy=$!
 for _ in $(seq 1 40); do curl --silent --output /dev/null --max-time 1 "$adresse/" && break; kill -0 "$caddy" || { cat "$essai/journal"; exit 1; }; sleep 0.25; done
@@ -38,6 +39,13 @@ verifier "le jeton n'est pas au journal" absent "$jeton"
 verifier "l'adresse IP non plus" absent '"remote_ip"'
 curl --silent --max-time 10 --output /dev/null "http://127.0.0.1:8892/compte/connexion?jeton=TEMOIN" || true
 verifier "le site témoin, lui, écrit tout" grep -q 'remote_ip.*jeton=TEMOIN' "$essai/journal"
+
+# Même si la page d'arrêt manque
+mv "$essai/site/arret.html" "$essai/site/ailleurs.html"
+curl --silent --max-time 20 --output /dev/null -H 'Accept: text/html' "$adresse/compte/connexion?jeton=${jeton}2"
+mv "$essai/site/ailleurs.html" "$essai/site/arret.html"
+sleep 1
+verifier "sans page d'arrêt, le jeton n'est toujours pas au journal" absent "$jeton"
 
 # Le service revient pendant l'attente : l'appel aboutit
 curl --silent --max-time 20 "$adresse/" --output /dev/null --write-out '%{http_code}' > "$essai/code" &

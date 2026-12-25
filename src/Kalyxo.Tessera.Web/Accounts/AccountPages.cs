@@ -66,11 +66,11 @@ public sealed class AccountPages(bool french)
             T($"Si <strong>{E(email)}</strong> peut se connecter, un lien vient de partir. Il est valable 15 minutes et ne sert qu’une fois.",
               $"If <strong>{E(email)}</strong> can sign in, a link is on its way. It is valid for 15 minutes and works once."),
             "<p class=\"hint\">" + T("Rien après 5 minutes ? Regardez dans les indésirables, puis ", "Nothing after 5 minutes? Look in your spam folder, then ")
-            + $"<a href=\"{Url()}\">" + T("demandez un autre lien", "ask for another link") + "</a>.</p>");
+            + $"<a href=\"{Url()}\">" + T("demandez un autre lien", "ask for another link") + "</a>. " + T("Toujours rien ? ", "Still nothing? ") + $"<a href=\"mailto:{Layout.Mail}\">" + T("Écrivez-nous", "Write to us") + "</a>.</p>");
     }
 
     public string TooManyRequests() => State(T("Trop de demandes", "Too many requests"),
-        T("Si vous avez reçu un lien, utilisez-le. Sinon, réessayez dans une heure.", "If you received a link, use it. Otherwise, try again in an hour."),
+        T("Si vous avez reçu un lien, utilisez-le. Sinon, réessayez plus tard, ou écrivez-nous.", "If you received a link, use it. Otherwise, try again later, or write to us."),
         "<div class=\"actions\">" + LinkButton("mailto:" + Layout.Mail, T("Nous écrire", "Write to us")) + "</div>");
 
     public string Unavailable() => State(T("La connexion est indisponible", "Sign-in is unavailable"),
@@ -201,14 +201,14 @@ public sealed class AccountPages(bool french)
                 ("Pourquoi", "Pour vous connecter et compter vos appels. Rien n’est vendu, ni utilisé pour de la publicité."),
                 ("Qui y a accès", "Kalyxo, sur un serveur loué chez OVH. Resend envoie nos e-mails et reçoit donc votre adresse. Des sauvegardes chiffrées sont gardées chez Google, qui ne peut pas les lire."),
                 ("Combien de temps", "Tant que votre compte existe. Quand vous le supprimez, votre adresse est effacée aussitôt, et dans les 30 jours des sauvegardes. Une empreinte illisible garde le nombre d’appels jusqu’à la fin du mois, et la trace d’une suspension s’il y en a une. Resend garde la trace de ses envois selon ses propres règles."),
-                ("Cookie", "Un seul, pour rester connecté pendant 30 jours. Aucun suivi."),
+                ("Cookies", "Deux. L’un vous garde connecté pendant 30 jours. L’autre, pendant un an, reconnaît cet appareil quand vous demandez un lien. Aucun suivi."),
               ]
             : [
                 ("What we keep", "Your email address, the name and fingerprint of your keys, and the number of calls of each month, for 13 months. The server log keeps the time of each call and the first characters of the key, never the values you send. An address that asks for a link without opening an account is erased within an hour after the link expires."),
                 ("Why", "To sign you in and to count your calls. Nothing is sold, or used for advertising."),
                 ("Who has access", "Kalyxo, on a server rented from OVH. Resend sends our emails and therefore receives your address. Encrypted backups are kept at Google, which cannot read them."),
                 ("For how long", "As long as your account exists. When you delete it, your address is erased at once, and within 30 days from the backups. An unreadable fingerprint keeps the number of calls until the end of the month, and the record of a suspension if there is one. Resend keeps a record of what it sends under its own rules."),
-                ("Cookie", "Only one, to keep you signed in for 30 days. No tracking."),
+                ("Cookies", "Two. One keeps you signed in for 30 days. The other, for a year, recognises this device when you ask for a link. No tracking."),
               ];
         var html = new StringBuilder("<main class=\"w\" id=\"content\"><div class=\"account text\"><h1>").Append(T("Vos données", "Your data")).Append("</h1>");
         foreach (var (title, text) in parts)

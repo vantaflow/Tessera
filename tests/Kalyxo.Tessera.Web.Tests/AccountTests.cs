@@ -88,7 +88,8 @@ public class AccountTests
 
         var connexion = await navigateur.PostAsync("/compte/connexion", Formulaire(("jeton", Jeton(lien))));
         Assert.Equal((HttpStatusCode.SeeOther, "/compte?lang=fr"), (connexion.StatusCode, connexion.Headers.Location?.ToString()));
-        var cookie = connexion.Headers.GetValues("Set-Cookie").Single();
+        var cookie = connexion.Headers.GetValues("Set-Cookie").First();
+        Assert.Matches("^__Host-tessera-appareil=[A-Za-z0-9_-]{43}; max-age=31536000; path=/; secure; samesite=lax; httponly$", connexion.Headers.GetValues("Set-Cookie").Last());
         Assert.Matches("^__Host-tessera=[A-Za-z0-9_-]{43}; max-age=2592000; path=/; secure; samesite=lax; httponly$", cookie);
         Assert.Contains("Vous n’avez pas encore de clé", (await Lire(navigateur.GetAsync("/compte"))).Page);
 
@@ -222,8 +223,13 @@ public class AccountTests
         }
 
         await serveur.Mail.Wait(LinkMailer.PerDay);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, await Demander(Awa, "10.3.0.1"));
+        // Même réponse, sans envoi : la dire révélerait quels comptes existent. L'exploitant, lui, est prévenu.
+        Assert.Equal(HttpStatusCode.OK, await Demander(Awa, "10.3.0.1"));
         Assert.False(serveur.Accounts.TakeMail(LinkMailer.PerDay));
+        for (var i = 0; i < 200 && !serveur.Logs.Contains("Limite d'envois du jour atteinte"); i++)
+            await Task.Delay(25);
+        Assert.Contains("Limite d'envois du jour atteinte", serveur.Logs);
+        Assert.Equal(LinkMailer.PerDay, serveur.Mail.Sent.Count);
         serveur.Clock.Ahead = TimeSpan.FromDays(1);
         Assert.Equal(HttpStatusCode.OK, await Demander("demain@exemple.com", "10.1.0.2"));
         Assert.Equal("demain@exemple.com", (await serveur.Mail.Wait(LinkMailer.PerDay + 1)).To);
@@ -269,6 +275,48 @@ public class AccountTests
         Assert.False(limites.Allow(Awa, "encore"));
         serveur.Clock.Ahead = TimeSpan.FromHours(25);
         Assert.True(limites.Allow(Awa, "encore"));
+    }
+
+    [Fact]
+    public async Task Un_appareil_deja_connecte_recoit_toujours_son_lien()
+    {
+        await using var serveur = await TestServer.StartAsync(options: options => options with { SignupsOpen = false });
+        var chezAwa = await Connecter(serveur, Awa);
+        await chezAwa.PostAsync("/compte/deconnexion", Formulaire(("x", "1")));
+
+        // Un inconnu épuise les demandes pour cette adresse, et tous les envois du jour
+        for (var i = 0; i < 4; i++)
+            await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Awa)));
+        while (serveur.Accounts.TakeMail(LinkMailer.PerDay)) { }
+        var avant = serveur.Mail.Sent.Count;
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await serveur.Browser().PostAsync("/compte/lien", Formulaire(("email", Awa)))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await chezAwa.PostAsync("/compte/lien", Formulaire(("email", Awa)))).StatusCode);
+        Assert.Equal(Awa, (await serveur.Mail.Wait(avant + 1)).To);
+
+        // La preuve ne vaut que pour ce compte
+        Assert.False(serveur.Accounts.IsKnownDevice(serveur.Accounts.DeviceProof(Awa), Bob));
+        Assert.False(serveur.Accounts.IsKnownDevice(null, Awa));
+        Assert.False(serveur.Accounts.IsKnownDevice("", Awa));
+        for (var i = 1; i < RequestLimits.PerDevice; i++)
+            Assert.Equal(HttpStatusCode.OK, (await chezAwa.PostAsync("/compte/lien", Formulaire(("email", Awa)))).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await chezAwa.PostAsync("/compte/lien", Formulaire(("email", Awa)))).StatusCode);
+    }
+
+    [Fact]
+    public void Remplir_la_memoire_des_limites_ne_bloque_personne()
+    {
+        var horloge = new TestServer.FakeClock();
+        var limites = new RequestLimits(horloge);
+        for (var i = 0; i < 40_000; i++)
+            limites.Allow($"x{i}@exemple.com", "robot " + i / 10);
+
+        Assert.True(limites.Allow(Awa, "chez Awa"));
+        Assert.Equal(19, Enumerable.Range(0, 30).Count(i =>
+        {
+            horloge.Ahead += TimeSpan.FromMinutes(30);
+            return limites.Allow($"y{i}@exemple.com", "chez Awa");
+        }));
     }
 
     [Fact]
@@ -585,7 +633,7 @@ public class AccountTests
         var jeton = Jeton((await serveur.Mail.Wait()).Text);
         await navigateur.GetAsync("/compte/connexion?jeton=" + jeton);
         var connexion = await navigateur.PostAsync("/compte/connexion", Formulaire(("jeton", jeton)));
-        var session = Regex.Match(connexion.Headers.GetValues("Set-Cookie").Single(), "=([^;]+)").Groups[1].Value;
+        var session = Regex.Match(connexion.Headers.GetValues("Set-Cookie").First(), "=([^;]+)").Groups[1].Value;
         await navigateur.GetAsync("/compte/" + Awa);
         await navigateur.PostAsync("/compte/supprimer", Formulaire(("email", Awa)));
 

@@ -4,41 +4,38 @@ using System.Net.Sockets;
 namespace Kalyxo.Tessera.Web.Accounts;
 
 /// <summary>
-/// Demandes de lien, comptées en mémoire : par heure, trois d'une origine pour une adresse et dix d'une origine ; par jour, dix
-/// pour une adresse, d'où qu'elles viennent, pour que personne ne vide la réserve du jour ni n'inonde quelqu'un. Rien n'est écrit, et
-/// une adresse sans compte est comptée comme les autres : la réponse ne dit pas si elle existe.
+/// Demandes de lien, comptées en mémoire. Un inconnu est borné par adresse et par origine. Un appareil qui s'est déjà connecté
+/// à un compte a son propre droit pour ce compte : personne d'autre ne peut l'épuiser. Rien n'est écrit, et une adresse sans
+/// compte est comptée comme les autres : la réponse ne dit pas si elle existe.
 /// </summary>
 public sealed class RequestLimits(TimeProvider clock)
 {
     public const int PerEmailAndOrigin = 3;
-    public const int PerEmailAndDay = 10;
     public const int PerOrigin = 10;
+    public const int PerEmailAndDay = 10;
+    public const int PerOriginAndDay = 20;
+    public const int PerDevice = 5;
 
     private const int MaxEntries = 20_000;
     private static readonly TimeSpan Hour = TimeSpan.FromHours(1);
     private static readonly TimeSpan Day = TimeSpan.FromDays(1);
 
-    private readonly Dictionary<string, Queue<DateTimeOffset>> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (TimeSpan Window, Queue<DateTimeOffset> Times)> _seen = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
 
-    public bool Allow(string email, string origin)
+    /// <param name="email">Adresse, déjà normalisée.</param>
+    /// <param name="origin">Origine de l'appel.</param>
+    /// <param name="isKnownDevice">Vrai si cet appareil s'est déjà connecté à ce compte.</param>
+    public bool Allow(string email, string origin, bool isKnownDevice = false)
     {
-        var now = clock.GetUtcNow();
         lock (_lock)
         {
-            if (_seen.Count > MaxEntries)
-                Forget(now);
+            var now = clock.GetUtcNow();
+            if (isKnownDevice)
+                return Take(now, ("d " + email, Hour, PerDevice));
 
-            var byPair = Recent($"p {email} {origin}", now, Hour);
-            var byOrigin = Recent("o " + origin, now, Hour);
-            var byEmail = Recent("e " + email, now, Day);
-            if (byPair.Count >= PerEmailAndOrigin || byOrigin.Count >= PerOrigin || byEmail.Count >= PerEmailAndDay || _seen.Count > MaxEntries)
-                return false;
-
-            byPair.Enqueue(now);
-            byOrigin.Enqueue(now);
-            byEmail.Enqueue(now);
-            return true;
+            return Take(now, ($"p {email} {origin}", Hour, PerEmailAndOrigin), ("o " + origin, Hour, PerOrigin),
+                ("j " + origin, Day, PerOriginAndDay), ("e " + email, Day, PerEmailAndDay));
         }
     }
 
@@ -58,20 +55,45 @@ public sealed class RequestLimits(TimeProvider clock)
         return address.AddressFamily == AddressFamily.InterNetworkV6 ? Convert.ToHexString(address.GetAddressBytes(), 0, 8) : address.ToString();
     }
 
-    private Queue<DateTimeOffset> Recent(string key, DateTimeOffset now, TimeSpan window)
+    // Tout ou rien : une demande refusée n'use aucun autre droit
+    private bool Take(DateTimeOffset now, params (string Key, TimeSpan Window, int Max)[] limits)
     {
-        if (!_seen.TryGetValue(key, out var times))
-            _seen[key] = times = new Queue<DateTimeOffset>();
+        if (_seen.Count > MaxEntries)
+            Forget(now);
 
-        while (times.TryPeek(out var oldest) && now - oldest >= window)
-            times.Dequeue();
+        var counts = limits.Select(limit => (Times: Recent(limit.Key, now, limit.Window), limit.Max)).ToList();
+        if (counts.Exists(count => count.Times.Count >= count.Max))
+            return false;
 
-        return times;
+        foreach (var (times, _) in counts)
+            times.Enqueue(now);
+
+        return true;
     }
 
+    private Queue<DateTimeOffset> Recent(string key, DateTimeOffset now, TimeSpan window)
+    {
+        if (!_seen.TryGetValue(key, out var entry))
+            _seen[key] = entry = (window, new Queue<DateTimeOffset>());
+
+        while (entry.Times.TryPeek(out var oldest) && now - oldest >= window)
+            entry.Times.Dequeue();
+
+        return entry.Times;
+    }
+
+    // Table pleine : les plus anciennes entrées partent. Refuser tout le monde ferait de cette limite une arme.
     private void Forget(DateTimeOffset now)
     {
-        foreach (var key in _seen.Where(entry => entry.Value.All(time => now - time >= Day)).Select(entry => entry.Key).ToList())
+        var last = _seen.ToDictionary(entry => entry.Key, entry => entry.Value.Times.Count == 0 ? DateTimeOffset.MinValue : entry.Value.Times.Last());
+        var expired = _seen.Where(entry => now - last[entry.Key] >= entry.Value.Window).Select(entry => entry.Key).ToList();
+        foreach (var key in expired)
+            _seen.Remove(key);
+
+        if (_seen.Count <= MaxEntries / 2)
+            return;
+
+        foreach (var key in _seen.Keys.OrderBy(key => last[key]).Take(_seen.Count - MaxEntries / 2).ToList())
             _seen.Remove(key);
     }
 }
