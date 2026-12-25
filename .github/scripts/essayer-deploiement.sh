@@ -66,6 +66,7 @@ en_service() { readlink "$TESSERA_RACINE/current"; }
 repond() { [[ "$(curl --silent --fail "$TESSERA_URL/health")" == *'"status":"ok"'* ]]; }
 verifier() { if ! "${@:2}"; then echo "ÉCHEC : $1" >&2; exit 1; fi; echo "ok : $1"; }
 refuse() { if bash "$installer" "$@" 2>"$essai/erreur"; then return 1; fi; }
+refuse_copie() { if comme bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA" 2>/dev/null; then return 1; fi; }
 dit() { grep -q "$1" "$essai/erreur"; }
 
 verifier "--retour sans version précédente est refusé" refuse --retour
@@ -118,6 +119,12 @@ ecritures=$!
 for _ in $(seq 1 16); do comme bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA" >/dev/null; done
 wait "$ecritures"
 copie=$(comme bash "$TESSERA_RACINE/outils/copier-base.sh" "$TESSERA_DATA")
+vieille="$TESSERA_DATA/copies/bascule-20200101T000000Z-1.db"
+comme touch -t 202001010000 "$vieille"
+mv "$TESSERA_DATA/comptes.db" "$essai/ailleurs.db"
+verifier "sans base, la copie échoue" refuse_copie
+verifier "mais une copie trop vieille disparaît" test ! -e "$vieille"
+mv "$essai/ailleurs.db" "$TESSERA_DATA/comptes.db"
 verifier "14 copies au plus" test "$(find "$TESSERA_DATA/copies" -name 'comptes-*.db' | wc -l | tr -d ' ')" = 14
 verifier "les copies de bascule sont comptées à part" test -n "$(find "$TESSERA_DATA/copies" -name 'bascule-*.db')"
 verifier "aucune copie partielle" test -z "$(find "$TESSERA_DATA/copies" -name '*.partiel')"

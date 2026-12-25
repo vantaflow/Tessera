@@ -21,16 +21,47 @@ public sealed class Database
             revoked_at TEXT
         );
         """,
+        // Une clé sans compte est une clé interne, sans quota : une clé de compte ne doit donc jamais perdre le sien
+        """
+        CREATE TABLE accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            email TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL,
+            monthly_limit INTEGER NOT NULL
+        );
+        CREATE TABLE login_links (hash BLOB PRIMARY KEY, email TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
+        CREATE TABLE sessions (
+            hash BLOB PRIMARY KEY,
+            account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            expires_at INTEGER NOT NULL
+        );
+        CREATE INDEX sessions_account ON sessions(account_id);
+        CREATE TABLE usage (
+            account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+            month TEXT NOT NULL,
+            calls INTEGER NOT NULL,
+            PRIMARY KEY (account_id, month)
+        );
+        CREATE TABLE past_accounts (email_hash BLOB PRIMARY KEY, month TEXT NOT NULL, calls INTEGER NOT NULL, monthly_limit INTEGER NOT NULL);
+        CREATE TABLE mail_days (day TEXT PRIMARY KEY, links INTEGER NOT NULL);
+        ALTER TABLE api_keys ADD COLUMN account_id INTEGER REFERENCES accounts(id);
+        ALTER TABLE api_keys ADD COLUMN form TEXT;
+        CREATE INDEX api_keys_account ON api_keys(account_id);
+        CREATE UNIQUE INDEX api_keys_form ON api_keys(form);
+        """,
     ];
 
     private readonly string _connectionString;
 
     public Database(string directory)
     {
+        DirectoryPath = directory;
         FilePath = Path.Combine(directory, "comptes.db");
         // Sans création : si le fichier disparaît, le service doit le dire et non repartir d'une base vide
         _connectionString = new SqliteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, Mode = SqliteOpenMode.ReadWrite }.ToString();
     }
+
+    public string DirectoryPath { get; }
 
     public string FilePath { get; }
 
@@ -38,6 +69,10 @@ public sealed class Database
     {
         var connection = new SqliteConnection(_connectionString);
         connection.Open();
+        // busy_timeout : SQLite réessaie lui-même en quelques millisecondes ; sans lui, chaque croisement coûte 150 ms.
+        // NORMAL : une coupure de courant peut perdre les derniers appels comptés, jamais abîmer la base.
+        // secure_delete : une adresse supprimée est effacée du fichier, pas seulement oubliée.
+        Execute(connection, null, "PRAGMA busy_timeout = 5000; PRAGMA synchronous = NORMAL; PRAGMA secure_delete = ON;");
         return connection;
     }
 

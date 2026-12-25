@@ -110,7 +110,7 @@ public sealed class EndpointTests : IAsyncLifetime
         var pays = bibliotheque.GetSupportedRegions().OrderBy(code => code, StringComparer.Ordinal).ToList();
         Assert.True(pays.Count > 240);
 
-        var ecarts = await Task.WhenAll(pays.Select(async code =>
+        async Task<string?> Controler(string code)
         {
             var e164 = bibliotheque.Format(bibliotheque.GetExampleNumber(code), PhoneNumberFormat.E164);
             var (_, corps) = await Envoyer("phone/parse", JsonSerializer.Serialize(new { number = e164 }));
@@ -121,7 +121,12 @@ public sealed class EndpointTests : IAsyncLifetime
             // La forme nationale, renvoyée avec son pays, redonne le même numéro : aucun chiffre n'est perdu
             var (_, retour) = await Envoyer("phone/parse", JsonSerializer.Serialize(new { number = (string?)corps["national"], countryCode = code }));
             return (string?)retour["e164"] == e164 ? null : code + " " + corps["national"];
-        }));
+        }
+
+        // Par paquets : le service n'accepte que 200 connexions à la fois
+        var ecarts = new List<string?>();
+        foreach (var paquet in pays.Chunk(50))
+            ecarts.AddRange(await Task.WhenAll(paquet.Select(Controler)));
 
         Assert.Empty(ecarts.Where(code => code != null));
     }
@@ -418,7 +423,7 @@ public sealed class EndpointTests : IAsyncLifetime
 
         // Midi existe partout sauf dans quelques rares changements : seul un 500 serait un défaut.
         var erreurs = new List<string>();
-        foreach (var paquet in fuseaux.SelectMany(zone => dates.Select(date => (zone, date))).Chunk(200))
+        foreach (var paquet in fuseaux.SelectMany(zone => dates.Select(date => (zone, date))).Chunk(100))
         {
             var statuts = await Task.WhenAll(paquet.Select(async cas =>
                 (cas, (await Envoyer("time/convert", JsonSerializer.Serialize(new { dateTime = cas.date, from = cas.zone, to = "Europe/Paris" }))).Statut)));

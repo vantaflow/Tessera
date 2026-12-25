@@ -152,15 +152,11 @@ public class ApiKeyTests
         var cle = serveur.Keys.Create("test");
 
         Assert.NotEqual(cle, serveur.Keys.Create("test"));
-        SqliteConnection.ClearAllPools();
-        foreach (var fichier in Directory.GetFiles(serveur.Options.DataDirectory))
+        Assert.All(serveur.Files(), fichier =>
         {
-            await using var flux = new FileStream(fichier, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var lecteur = new StreamReader(flux, Encoding.Latin1);
-            Assert.DoesNotContain(cle.Substring(12), await lecteur.ReadToEndAsync());
-            if (!OperatingSystem.IsWindows())
-                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(fichier));
-        }
+            Assert.DoesNotContain(cle.Substring(12), fichier.Content);
+            Assert.True(fichier.Mode is null or (UnixFileMode.UserRead | UnixFileMode.UserWrite), fichier.Name + " " + fichier.Mode);
+        });
     }
 
     [Fact]

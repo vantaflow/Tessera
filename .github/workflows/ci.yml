@@ -12,7 +12,7 @@ env:
   SOLUTION: Kalyxo.Tessera.sln
   # Nombre minimal de tests réellement exécutés : le total actuel. À relever quand des tests
   # sont ajoutés ; ne jamais le baisser.
-  SEUIL_TESTS: 796
+  SEUIL_TESTS: 852
 
 jobs:
   build-test:
@@ -60,6 +60,15 @@ jobs:
           sudo bash .github/scripts/essayer-deploiement.sh publication
           bash .github/scripts/essayer-deployer.sh
           bash .github/scripts/essayer-surveillance.sh
+
+      - name: Espace client dans un vrai navigateur
+        run: node .github/scripts/essayer-navigateur.mjs publication/tessera "$(command -v google-chrome)"
+
+      - name: Configuration de Caddy
+        run: |
+          sudo apt-get install --yes --quiet --no-install-recommends caddy
+          sudo systemctl disable --now caddy || true
+          bash .github/scripts/essayer-caddy.sh
 
       - name: Archive
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

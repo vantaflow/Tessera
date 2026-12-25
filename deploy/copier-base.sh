@@ -4,6 +4,8 @@
 # « bascule » : copie faite avant un déploiement, comptée à part pour ne pas chasser les copies quotidiennes.
 # Restaurer : arrêter le service, remplacer comptes.db par une copie, supprimer comptes.db-wal et comptes.db-shm, redémarrer.
 # Les clés révoquées depuis la copie redeviennent actives : les révoquer de nouveau (keys list, keys revoke).
+# Les sessions fermées aussi : les fermer toutes (accounts end-sessions). Les comptes supprimés le sont de nouveau au démarrage,
+# d'après comptes-supprimes.txt, qui doit rester à côté de la base.
 set -euo pipefail
 
 donnees=$(cd "${1:?dossier des données manquant}" && pwd)
@@ -11,13 +13,15 @@ cd /
 base="$donnees/comptes.db"
 copies="$donnees/copies"
 garder=14
+jours=29          # au-delà, une copie disparaît même si les suivantes ont échoué : une adresse supprimée ne reste pas
 serie="${2:-comptes}"
 case "$serie" in comptes|bascule) ;; *) echo "Série inconnue : $serie" >&2; exit 2 ;; esac
 
-[ -f "$base" ] || { echo "Pas de base dans $donnees." >&2; exit 1; }
-
 umask 077
 mkdir -p "$copies"
+find "$copies" -maxdepth 1 -name '*.db' -mtime "+$((jours - 1))" -exec rm -f {} +
+[ -f "$base" ] || { echo "Pas de base dans $donnees." >&2; exit 1; }
+
 nom="$copies/$serie-$(date -u +%Y%m%dT%H%M%SZ)-$$.db"
 
 # Une copie interrompue ne laisse rien ; celles qu'un arrêt brutal a laissées partent ici

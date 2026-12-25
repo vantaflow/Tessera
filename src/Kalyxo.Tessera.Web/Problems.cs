@@ -48,19 +48,32 @@ public static partial class Problems
         };
     }
 
+    /// <summary>Erreur d'une adresse : une page dans l'espace client, du JSON ailleurs.</summary>
+    public static IResult FromStatusFor(HttpContext context, int status)
+    {
+        return Accounts.AccountPages.Owns(context) ? Accounts.AccountPages.Error(context, status) : FromStatus(status);
+    }
+
     /// <summary>Une exception ne sort jamais telle quelle : seule son type est journalisé, jamais une valeur soumise.</summary>
     public static Task WriteException(HttpContext context)
     {
         var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
         if (exception is BadHttpRequestException bad)
-            return FromStatus(bad.StatusCode).ExecuteAsync(context);
+            return FromStatusFor(context, bad.StatusCode).ExecuteAsync(context);
+
+        // Formulaire illisible, par exemple avec plus de mille champs
+        if (exception is InvalidDataException)
+            return FromStatusFor(context, StatusCodes.Status400BadRequest).ExecuteAsync(context);
 
         if (exception is Endpoints.InvalidInputException input)
             return Invalid(input.Field, input.Message).ExecuteAsync(context);
 
         LogUnexpected(context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Tessera.Errors"),
             exception?.GetType().FullName ?? "inconnue", exception?.TargetSite?.DeclaringType?.FullName ?? "inconnu");
-        return Create(StatusCodes.Status500InternalServerError, "internal_error", "An unexpected error occurred.").ExecuteAsync(context);
+        var problem = Accounts.AccountPages.Owns(context)
+            ? Accounts.AccountPages.Error(context, StatusCodes.Status500InternalServerError)
+            : Create(StatusCodes.Status500InternalServerError, "internal_error", "An unexpected error occurred.");
+        return problem.ExecuteAsync(context);
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Exception imprévue {Type} dans {Source}")]

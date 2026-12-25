@@ -17,6 +17,9 @@ public static partial class RequestGuard
     private static readonly object KeyItem = new();
     private static readonly object RouteItem = new();
 
+    /// <summary>Clé acceptée pour cet appel, ou null.</summary>
+    public static ApiKey? KeyOf(HttpContext context) => context.Items[KeyItem] as ApiKey;
+
     /// <summary>
     /// Une ligne par appel : méthode, modèle de route, code, durée, début de la clé. Jamais l'adresse demandée, le
     /// corps, un en-tête ou l'adresse IP : ils peuvent contenir une donnée du client.
@@ -85,21 +88,23 @@ public static partial class RequestGuard
         });
     }
 
-    /// <summary>Limite chaque clé à part : une clé trop bavarde ne gêne pas les autres.</summary>
+    /// <summary>
+    /// Limite chaque compte à part, et chaque clé interne à part : un compte ne gagne rien à créer cinq clés.
+    /// </summary>
     public static void AddKeyRateLimiter(this IServiceCollection services)
     {
         services.AddRateLimiter(limiter =>
         {
-            limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, long>(context =>
+            limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 context.Items[KeyItem] is ApiKey key
-                    ? RateLimitPartition.GetTokenBucketLimiter(key.Id, _ => new TokenBucketRateLimiterOptions
+                    ? RateLimitPartition.GetTokenBucketLimiter(Owner(key), _ => new TokenBucketRateLimiterOptions
                     {
                         TokenLimit = Burst,
                         TokensPerPeriod = PerSecond,
                         ReplenishmentPeriod = TimeSpan.FromSeconds(1),
                         AutoReplenishment = true
                     })
-                    : RateLimitPartition.GetNoLimiter(0L));
+                    : RateLimitPartition.GetNoLimiter(""));
             limiter.OnRejected = async (context, _) =>
             {
                 context.HttpContext.Response.Headers.RetryAfter = RetryAfter(context.Lease).ToString(CultureInfo.InvariantCulture);
@@ -107,6 +112,8 @@ public static partial class RequestGuard
             };
         });
     }
+
+    private static string Owner(ApiKey key) => key.AccountId is { } account ? "compte " + account : "clé " + key.Id;
 
     private static int RetryAfter(RateLimitLease lease)
     {
