@@ -6,7 +6,7 @@ namespace KBA.CoreUtilities.Utilities
     {
         private static readonly Dictionary<string, CountryInfo> _countries = new()
         {
-            // Afrique de l'Ouest (UEMOA)
+            // Afrique de l'Ouest (UEMOA, sauf la Guinée)
             { "BF", new CountryInfo("BF", "BFA", "Burkina Faso", "226", "XOF", "Ouagadougou", "fr") },
             { "BJ", new CountryInfo("BJ", "BEN", "Bénin", "229", "XOF", "Porto-Novo", "fr") },
             { "CI", new CountryInfo("CI", "CIV", "Côte d'Ivoire", "225", "XOF", "Yamoussoukro", "fr") },
@@ -66,23 +66,7 @@ namespace KBA.CoreUtilities.Utilities
             { "LY", new CountryInfo("LY", "LBY", "Libye", "218", "LYD", "Tripoli", "ar") },
             { "SD", new CountryInfo("SD", "SDN", "Soudan", "249", "SDG", "Khartoum", "ar") },
             { "SS", new CountryInfo("SS", "SSD", "Soudan du Sud", "211", "SSP", "Juba", "en") },
-            { "CM", new CountryInfo("CM", "CMR", "Cameroun", "237", "XAF", "Yaoundé", "fr") },
-            { "CF", new CountryInfo("CF", "CAF", "République Centrafricaine", "236", "XAF", "Bangui", "fr") },
-            { "TD", new CountryInfo("TD", "TCD", "Tchad", "235", "XAF", "N'Djamena", "fr") },
-            { "CG", new CountryInfo("CG", "COG", "Congo-Brazzaville", "242", "XAF", "Brazzaville", "fr") },
-            { "GA", new CountryInfo("GA", "GAB", "Gabon", "241", "XAF", "Libreville", "fr") },
-            { "GQ", new CountryInfo("GQ", "GNQ", "Guinée Équatoriale", "240", "XAF", "Malabo", "fr") },
-            { "AO", new CountryInfo("AO", "AGO", "Angola", "244", "AOA", "Luanda", "pt") },
-            { "MZ", new CountryInfo("MZ", "MOZ", "Mozambique", "258", "MZN", "Maputo", "pt") },
-            { "ZM", new CountryInfo("ZM", "ZMB", "Zambie", "260", "ZMW", "Lusaka", "en") },
-            { "ZW", new CountryInfo("ZW", "ZWE", "Zimbabwe", "263", "ZWL", "Harare", "en") },
-            { "BW", new CountryInfo("BW", "BWA", "Botswana", "267", "BWP", "Gaborone", "en") },
-            { "NA", new CountryInfo("NA", "NAM", "Namibie", "264", "NAD", "Windhoek", "en") },
-            { "SZ", new CountryInfo("SZ", "SWZ", "Eswatini", "268", "SZL", "Mbabane", "en") },
-            { "LS", new CountryInfo("LS", "LSO", "Lesotho", "266", "LSL", "Maseru", "en") },
-            { "MW", new CountryInfo("MW", "MWI", "Malawi", "265", "MWK", "Lilongwe", "en") },
-            { "SZ", new CountryInfo("SZ", "SWZ", "Eswatini", "268", "SZL", "Mbabane", "en") },
-            { "LS", new CountryInfo("LS", "LSO", "Lesotho", "266", "LSL", "Maseru", "en") },
+            { "MR", new CountryInfo("MR", "MRT", "Mauritanie", "222", "MRU", "Nouakchott", "ar") },
             
             // Europe complète
             { "FR", new CountryInfo("FR", "FRA", "France", "33", "EUR", "Paris", "fr") },
@@ -454,7 +438,7 @@ namespace KBA.CoreUtilities.Utilities
             return country.Iso2 switch
             {
                 // UEMOA
-                "BF" or "BJ" or "CI" or "GN" or "ML" or "NE" or "SN" or "TG" => "UEMOA",
+                "BF" or "BJ" or "CI" or "GW" or "ML" or "NE" or "SN" or "TG" => "UEMOA",
                 
                 // CEMAC
                 "CM" or "CF" or "TD" or "CG" or "GA" or "GQ" => "CEMAC",
@@ -475,7 +459,7 @@ namespace KBA.CoreUtilities.Utilities
                 "CD" or "AO" or "MZ" => "Afrique Centrale",
                 
                 // Afrique de l'Ouest (non-UEMOA)
-                "NG" or "GH" or "LR" or "SL" or "GM" or "GW" or "CV" or "ST" => "Afrique de l'Ouest",
+                "NG" or "GH" or "LR" or "SL" or "GM" or "GN" or "CV" or "ST" or "MR" => "Afrique de l'Ouest",
                 
                 // Océan Indien
                 "MU" or "SC" or "KM" or "MG" => "Océan Indien",
@@ -786,7 +770,7 @@ namespace KBA.CoreUtilities.Utilities
 
     public static class RegionInfo
     {
-        public static readonly string[] UEMOA_Countries = { "BF", "BJ", "CI", "GN", "ML", "NE", "SN", "TG" };
+        public static readonly string[] UEMOA_Countries = { "BF", "BJ", "CI", "GW", "ML", "NE", "SN", "TG" };
         public static readonly string[] CEMAC_Countries = { "CM", "CF", "TD", "CG", "GA", "GQ" };
         public static readonly string[] Maghreb_Countries = { "MA", "DZ", "TN", "LY" };
         public static readonly string[] WestAfrica_Countries = { "BF", "BJ", "CI", "GN", "ML", "NE", "SN", "TG", "NG", "GH", "LR", "SL", "GM", "GW", "CV", "ST" };
