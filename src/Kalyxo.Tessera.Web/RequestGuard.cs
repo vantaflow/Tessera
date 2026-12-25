@@ -97,7 +97,7 @@ public static partial class RequestGuard
         {
             limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 context.Items[KeyItem] is ApiKey key
-                    ? RateLimitPartition.GetTokenBucketLimiter(key.AccountId is { } account ? "compte " + account : "clé " + key.Id, _ => new TokenBucketRateLimiterOptions
+                    ? RateLimitPartition.GetTokenBucketLimiter(Owner(key), _ => new TokenBucketRateLimiterOptions
                     {
                         TokenLimit = Burst,
                         TokensPerPeriod = PerSecond,
@@ -112,6 +112,8 @@ public static partial class RequestGuard
             };
         });
     }
+
+    private static string Owner(ApiKey key) => key.AccountId is { } account ? "compte " + account : "clé " + key.Id;
 
     private static int RetryAfter(RateLimitLease lease)
     {

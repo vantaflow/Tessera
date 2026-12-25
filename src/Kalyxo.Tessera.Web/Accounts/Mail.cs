@@ -79,8 +79,10 @@ public sealed partial class LinkMailer(AccountStore accounts, IMailSender sender
         var link = $"{options.PublicUrl}/compte/connexion?lang={(french ? "fr" : "en")}&jeton={accounts.CreateLink(email)}";
         var message = AccountMail.Link(email, link, french);
         var id = Guid.NewGuid().ToString();
-        for (var attempt = 1; ; attempt++)
+        var attempt = 0;
+        while (true)
         {
+            attempt++;
             var status = await sender.Send(message, id, stop);
             if (status is >= 200 and < 300)
             {

@@ -445,7 +445,7 @@ public class AccountTests
         using (var commande = connexion.CreateCommand())
         {
             commande.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
-            commande.ExecuteNonQuery();
+            await commande.ExecuteNonQueryAsync();
         }
 
         SqliteConnection.ClearAllPools();
@@ -486,7 +486,7 @@ public class AccountTests
         using (var commande = connexion.CreateCommand())
         {
             commande.CommandText = $"VACUUM INTO '{Path.Combine(copie, "comptes.db")}';";
-            commande.ExecuteNonQuery();
+            await commande.ExecuteNonQueryAsync();
         }
 
         serveur.Accounts.Delete(1);
@@ -505,7 +505,7 @@ public class AccountTests
         const string Cle = "tsk_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
         using (var connexion = new SqliteConnection($"Data Source={Path.Combine(dossier, "comptes.db")};Pooling=False"))
         {
-            connexion.Open();
+            await connexion.OpenAsync();
             using var commande = connexion.CreateCommand();
             commande.CommandText = """
                 CREATE TABLE api_keys (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, prefix TEXT NOT NULL, hash BLOB NOT NULL UNIQUE, created_at TEXT NOT NULL, revoked_at TEXT);
@@ -513,7 +513,7 @@ public class AccountTests
                 PRAGMA user_version = 1;
                 """;
             commande.Parameters.AddWithValue("$hash", System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(Cle)));
-            commande.ExecuteNonQuery();
+            await commande.ExecuteNonQueryAsync();
         }
 
         await using var serveur = await TestServer.StartAsync(restoreFrom: dossier);

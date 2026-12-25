@@ -104,7 +104,7 @@ public static class AccountEndpoints
 
     private static async Task<IResult> AskLink(HttpContext context, LinkMailer mailer, RequestLimits limits, TesseraOptions options)
     {
-        var form = await context.Request.ReadFormAsync();
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var typed = form["email"].ToString();
         var email = EmailAddress.Normalize(typed);
         if (email == null)
@@ -133,7 +133,7 @@ public static class AccountEndpoints
 
     private static async Task<IResult> SignIn(HttpContext context, AccountStore accounts, TesseraOptions options)
     {
-        var form = await context.Request.ReadFormAsync();
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var session = accounts.UseLink(form["jeton"], options.SignupsOpen);
         if (session == null)
             return Show(context, view => (view.Title("Lien expiré", "Link expired"), view.LinkOver()), StatusCodes.Status410Gone);
@@ -144,7 +144,7 @@ public static class AccountEndpoints
 
     private static async Task<IResult> SignOut(HttpContext context, AccountStore accounts)
     {
-        var form = await context.Request.ReadFormAsync();
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
         if (Current(context, accounts) is { } account)
         {
             if (form["partout"] == "1")
@@ -162,7 +162,7 @@ public static class AccountEndpoints
         if (Current(context, accounts) is not { } account)
             return ToHome(context);
 
-        var form = await context.Request.ReadFormAsync();
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
         var name = form["nom"].ToString().Trim();
         if (name.Length is 0 or > MaxKeyName || name.Any(char.IsControl) || form["formulaire"].ToString().Length != AccountStore.NewToken().Length)
             return Account(context, account, accounts, keys, clock, view => view.WrongKeyName);
@@ -208,7 +208,7 @@ public static class AccountEndpoints
         if (Current(context, accounts) is not { } account)
             return ToHome(context);
 
-        var form = await context.Request.ReadFormAsync();
+        var form = await context.Request.ReadFormAsync(context.RequestAborted);
         if (EmailAddress.Normalize(form["email"]) != account.Email)
             return Show(context, view => (view.Title("Supprimer mon compte", "Delete my account"), view.Delete(ActiveKeys(keys, account), view.WrongConfirmation)), StatusCodes.Status400BadRequest);
 

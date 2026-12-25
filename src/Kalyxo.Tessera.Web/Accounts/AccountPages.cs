@@ -133,10 +133,10 @@ public sealed class AccountPages(bool french)
         var reset = Date(Quota.NextMonth(now));
         var left = Math.Max(0, account.MonthlyLimit - calls);
         var words = left > 0
-            ? T($"Il reste {Number(left)} {(left == 1 ? "appel" : "appels")}. Le compteur repart à zéro le {reset}.", $"{Number(left)} {(left == 1 ? "call" : "calls")} left. The counter starts again on {reset}.")
+            ? T($"Il reste {Number(left)} {Calls(left)}. Le compteur repart à zéro le {reset}.", $"{Number(left)} {Calls(left)} left. The counter starts again on {reset}.")
             : "<strong class=\"err\">" + T("Vous avez utilisé tous vos appels du mois.", "You have used all your calls for this month.") + "</strong> "
               + T($"L’API refuse les suivants jusqu’au {reset}.", $"The API refuses any more until {reset}.");
-        var total = T($"{(calls < 2 ? "appel" : "appels")} sur {Number(account.MonthlyLimit)}", $"{(calls == 1 ? "call" : "calls")} out of {Number(account.MonthlyLimit)}");
+        var total = T($"{Calls(calls)} sur {Number(account.MonthlyLimit)}", $"{Calls(calls)} out of {Number(account.MonthlyLimit)}");
         return $"<p class=\"count\"><strong>{Number(calls)}</strong> {total}</p><progress class=\"meter{(left == 0 ? " full" : "")}\" max=\"{account.MonthlyLimit}\" value=\"{Math.Min(calls, account.MonthlyLimit)}\" aria-label=\"{total}\"></progress><p>{words}</p>";
     }
 
@@ -230,6 +230,15 @@ public sealed class AccountPages(bool french)
             _ => (pages.T("Demande incomplète", "Incomplete request"), pages.T("Recommencez depuis votre compte.", "Start again from your account."))
         };
         return pages.Page(context, title, State(title, lead, "<div class=\"actions\">" + LinkButton(pages.Url(), pages.T("Aller à mon compte", "Go to my account"), " main") + "</div>"), status);
+    }
+
+    // Zéro est au singulier en français, au pluriel en anglais
+    private string Calls(long count)
+    {
+        if (french)
+            return count < 2 ? "appel" : "appels";
+
+        return count == 1 ? "call" : "calls";
     }
 
     private string Number(long number)
