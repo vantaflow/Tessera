@@ -84,7 +84,7 @@ namespace KBA.CoreUtilities.Utilities
         /// </summary>
         private static bool IsValidFrenchVatKey(string number)
         {
-            if (!Regex.IsMatch(number, @"^[0-9]{11}$"))
+            if (number.Length != 11 || !number.All(c => c >= '0' && c <= '9'))
                 return false;
 
             var key = (number[0] - '0') * 10 + (number[1] - '0');
