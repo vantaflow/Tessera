@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// Utility class for JSON and XML serialization operations

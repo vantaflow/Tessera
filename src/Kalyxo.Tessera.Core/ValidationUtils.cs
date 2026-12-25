@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// Provides advanced validation utilities for financial and business data

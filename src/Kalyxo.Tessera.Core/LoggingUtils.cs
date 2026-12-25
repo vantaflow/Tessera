@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     public static class LoggingUtils
     {

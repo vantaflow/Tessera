@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// EMV Merchant Category Codes and Currency Codes

@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace KBA.CoreUtilities.Extensions
+namespace Kalyxo.Tessera.Core.Extensions
 {
     /// <summary>
     /// Extension methods for string manipulation and validation

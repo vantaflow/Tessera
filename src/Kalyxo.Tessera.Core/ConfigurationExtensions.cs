@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace KBA.CoreUtilities.Extensions
+namespace Kalyxo.Tessera.Core.Extensions
 {
     /// <summary>
     /// Extension methods for configuration access

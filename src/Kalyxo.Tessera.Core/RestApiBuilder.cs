@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// Simple REST API builder for minimal configuration

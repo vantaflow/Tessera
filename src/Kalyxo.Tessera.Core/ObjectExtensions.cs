@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Text.Json;
 
-namespace KBA.CoreUtilities.Extensions
+namespace Kalyxo.Tessera.Core.Extensions
 {
     /// <summary>
     /// Extension methods for object manipulation, null handling, and conversions

@@ -10,7 +10,7 @@ using ZXing.Common;
 using ZXing.QrCode;
 using ZXing.Rendering;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// QR code generation and reading utilities (ISO/IEC 18004 compliant)

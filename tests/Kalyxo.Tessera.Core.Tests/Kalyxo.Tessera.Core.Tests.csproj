@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\KBA.CoreUtilities\KBA.CoreUtilities.csproj" />
+    <ProjectReference Include="..\..\src\Kalyxo.Tessera.Core\Kalyxo.Tessera.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

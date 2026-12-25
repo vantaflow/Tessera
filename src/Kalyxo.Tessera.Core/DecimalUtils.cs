@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     public static class DecimalUtils
     {

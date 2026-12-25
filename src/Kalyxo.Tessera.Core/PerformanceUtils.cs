@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Runtime.Caching;
 using System.Threading.Tasks;
 
-namespace KBA.CoreUtilities.Utilities
+namespace Kalyxo.Tessera.Core.Utilities
 {
     /// <summary>
     /// Performance monitoring and caching utilities

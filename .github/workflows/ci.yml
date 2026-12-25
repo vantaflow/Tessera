@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 env:
-  SOLUTION: KBACoreUtilities.sln
+  SOLUTION: Kalyxo.Tessera.sln
   # Nombre minimal de tests réellement exécutés. Ne jamais le baisser.
   SEUIL_TESTS: 58
 

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace KBA.CoreUtilities.Extensions
+namespace Kalyxo.Tessera.Core.Extensions
 {
     /// <summary>
     /// Extension methods for Task and async operations

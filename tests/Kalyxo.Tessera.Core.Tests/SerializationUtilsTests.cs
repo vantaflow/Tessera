@@ -1,6 +1,6 @@
 using System.Text.Json;
 using System.Xml.Linq;
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 namespace Kalyxo.Tessera.Core.Tests;
 

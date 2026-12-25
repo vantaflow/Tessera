@@ -1,5 +1,5 @@
 using System.Globalization;
-using KBA.CoreUtilities.Utilities;
+using Kalyxo.Tessera.Core.Utilities;
 
 namespace Kalyxo.Tessera.Core.Tests;
 
