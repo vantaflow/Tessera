@@ -93,16 +93,21 @@ public static partial class DocsPage
 
     private static string Pretty(string json) => JsonNode.Parse(json)!.ToJsonString(Indented);
 
+    /// <summary>Commande complète, montrée ici et à la création d'une clé.</summary>
+    public const string FirstCall = $"""
+        curl '{Layout.Api}/v1/bic/validate' \
+          -H "Authorization: Bearer $TESSERA_KEY" \
+          -H "Content-Type: application/json" \
+          -d '{BicExample}'
+        """;
+
     private const string BicExample = """{"bic": "BNPAFRPP"}""";
 
     private static readonly string Introduction = $"""
         <h1>API documentation</h1>
         <p class="lead">Version {TesseraApp.Version.Split('+')[0]}. For a code generator: <a href="/openapi/v1.json">OpenAPI document</a>.</p>
         <section class="member" id="start"><h2>First call</h2><p>Send your access key with every call, from your server only: a key placed in a mobile application or a web page can be extracted.</p>
-        <pre class="panel" tabindex="0">curl '{Layout.Api}/v1/bic/validate' \
-          -H "Authorization: Bearer $TESSERA_KEY" \
-          -H "Content-Type: application/json" \
-          -d '{BicExample}'</pre>
+        <pre class="panel" tabindex="0">{Layout.Encode(FirstCall)}</pre>
         <p>Requests and responses are JSON. <strong>Amounts and rates are strings</strong>, such as <code>"1000.50"</code>, so that no program rounds them. The values you send are neither stored nor logged.</p></section>
         <section class="member" id="errors"><h2>Errors and limits</h2><p>A wrong value is not an error: the answer is 200, with <code>"valid": false</code> and a <code>reason</code>. Errors have a stable <code>code</code>:</p>
         <div class="scroll"><table><thead><tr><th>Status</th><th>Code</th><th>Meaning</th></tr></thead><tbody>
@@ -112,6 +117,7 @@ public static partial class DocsPage
         <tr><td>413</td><td><code>too_large</code></td><td>Body over {TesseraApp.MaxBodySize / 1024} KB.</td></tr>
         <tr><td>415</td><td><code>unsupported_media_type</code></td><td>The body is not JSON in UTF-8.</td></tr>
         <tr><td>429</td><td><code>rate_limited</code></td><td>Over {RequestGuard.PerSecond} calls per second ({RequestGuard.Burst} at once). Wait for the seconds given by <code>Retry-After</code>.</td></tr>
+        <tr><td>429</td><td><code>quota_exceeded</code></td><td>The monthly quota of the account is used up. <code>Quota-Reset</code> gives the date it starts again.</td></tr>
         <tr><td>503</td><td><code>unavailable</code></td><td>The service is stopped or restarting. Try again in a moment.</td></tr>
         </tbody></table></div></section>
         """;
@@ -120,10 +126,7 @@ public static partial class DocsPage
         <h1>Documentation de l’API</h1>
         <p class="lead">Version {TesseraApp.Version.Split('+')[0]}. Pour un générateur de code : <a href="/openapi/v1.json">document OpenAPI</a>, en anglais.</p>
         <section class="member" id="start"><h2>Premier appel</h2><p>Envoyez votre clé d’accès à chaque appel, depuis votre serveur seulement : dans une application mobile ou une page web, une clé peut être extraite.</p>
-        <pre class="panel" tabindex="0">curl '{Layout.Api}/v1/bic/validate' \
-          -H "Authorization: Bearer $TESSERA_KEY" \
-          -H "Content-Type: application/json" \
-          -d '{BicExample}'</pre>
+        <pre class="panel" tabindex="0">{Layout.Encode(FirstCall)}</pre>
         <p>Demandes et réponses sont en JSON. <strong>Montants et taux sont du texte</strong>, comme <code>"1000.50"</code>, pour qu’aucun programme ne les arrondisse. Les valeurs que vous envoyez ne sont ni enregistrées, ni écrites dans les journaux.</p></section>
         <section class="member" id="errors"><h2>Erreurs et limites</h2><p>Une valeur fausse n’est pas une erreur : la réponse est 200, avec <code>"valid": false</code> et un motif, <code>reason</code>. Les erreurs portent un <code>code</code> stable :</p>
         <div class="scroll"><table><thead><tr><th>Statut</th><th>Code</th><th>Sens</th></tr></thead><tbody>
@@ -133,6 +136,7 @@ public static partial class DocsPage
         <tr><td>413</td><td><code>too_large</code></td><td>Demande de plus de {TesseraApp.MaxBodySize / 1024} Ko.</td></tr>
         <tr><td>415</td><td><code>unsupported_media_type</code></td><td>La demande n’est pas du JSON en UTF-8.</td></tr>
         <tr><td>429</td><td><code>rate_limited</code></td><td>Plus de {RequestGuard.PerSecond} appels par seconde ({RequestGuard.Burst} d’un coup). Attendez le nombre de secondes donné par <code>Retry-After</code>.</td></tr>
+        <tr><td>429</td><td><code>quota_exceeded</code></td><td>Le quota du mois est épuisé. <code>Quota-Reset</code> donne la date de remise à zéro.</td></tr>
         <tr><td>503</td><td><code>unavailable</code></td><td>Service arrêté ou en redémarrage. Réessayez dans un instant.</td></tr>
         </tbody></table></div></section>
         """;

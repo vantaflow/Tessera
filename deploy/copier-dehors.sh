@@ -7,6 +7,10 @@ set -euo pipefail
 destination="${TESSERA_DEHORS:?destination manquante}"
 copies="${1:?dossier des données manquant}/copies"
 garder=30
+jours=30
+
+# D'abord les copies trop vieilles, même si celle du jour manque : une adresse supprimée ne reste pas
+rclone delete "$destination" --include "/comptes-*.db" --min-age "${jours}d" --log-level ERROR
 
 derniere=$(find "$copies" -maxdepth 1 -name 'comptes-*.db' | sort | tail -1)
 [ -n "$derniere" ] || { echo "Aucune copie à envoyer." >&2; exit 1; }

@@ -11,6 +11,8 @@ Group=tessera
 ExecStart=/opt/tessera/current/tessera
 WorkingDirectory=/opt/tessera/current
 Environment=TESSERA_DATA=/var/lib/tessera TESSERA_URL=http://127.0.0.1:8800
+# Clé d'envoi des e-mails et ouverture des inscriptions ; root, 0600. Absent : personne ne peut demander de lien.
+EnvironmentFile=-/etc/tessera/service.env
 Restart=always
 RestartSec=2
 
@@ -40,7 +42,7 @@ RestrictRealtime=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 LockPersonality=yes
 SystemCallArchitectures=native
-InaccessiblePaths=-/srv -/var/www -/etc/caddy
+InaccessiblePaths=-/srv -/var/www -/etc/caddy -/etc/tessera
 
 [Install]
 WantedBy=multi-user.target

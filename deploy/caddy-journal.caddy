@@ -1,0 +1,13 @@
+# À importer dans les options globales de Caddy. Un lien de connexion ouvert pendant une panne serait écrit dans le journal
+# des erreurs, avec son jeton encore valable. Seuls ce paramètre et la page d'origine sont retirés.
+log {
+	format filter {
+		wrap json
+		fields {
+			request>uri query {
+				delete jeton
+			}
+			request>headers>Referer delete
+		}
+	}
+}

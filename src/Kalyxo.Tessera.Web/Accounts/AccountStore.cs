@@ -1,0 +1,322 @@
+using System.Buffers.Text;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Data.Sqlite;
+
+namespace Kalyxo.Tessera.Web.Accounts;
+
+public sealed record Account(long Id, string Email, string CreatedAt, long MonthlyLimit);
+
+/// <summary>Résultat d'un appel compté : ce qui a été pris, sur quelle limite. Refusé si Calls est null.</summary>
+public readonly record struct QuotaTake(bool AccountExists, long? Calls, long Limit);
+
+/// <summary>
+/// Comptes, liens de connexion, sessions et usage. Jetons et sessions n'y sont que par leur empreinte.
+/// </summary>
+public sealed class AccountStore(Database database, TimeProvider clock)
+{
+    public const int DefaultMonthlyLimit = 1000;
+
+    public static readonly TimeSpan LinkLifetime = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan SessionLifetime = TimeSpan.FromDays(30);
+
+    private const int SecretBytes = 32;
+    private const int TokenLength = 43;            // 32 octets en base64url
+
+    private string DeletedPath => Path.Combine(database.DirectoryPath, "comptes-supprimes.txt");
+
+    public Account? Find(string email) => FindBy("email = $value", email);
+
+    public Account? Find(long id) => FindBy("id = $value", id);
+
+    public IReadOnlyList<(Account Account, long Calls)> List()
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, """
+            SELECT a.id, a.email, a.created_at, a.monthly_limit, COALESCE(u.calls, 0) FROM accounts a
+            LEFT JOIN usage u ON u.account_id = a.id AND u.month = $month ORDER BY a.id;
+            """, ("$month", Month(clock.GetUtcNow())));
+        using var reader = command.ExecuteReader();
+        var accounts = new List<(Account, long)>();
+        while (reader.Read())
+            accounts.Add((Read(reader), reader.GetInt64(4)));
+
+        return accounts;
+    }
+
+    /// <returns>Null si l'adresse a déjà un compte.</returns>
+    public Account? Create(string email, long monthlyLimit = DefaultMonthlyLimit)
+    {
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        var isNew = Insert(connection, transaction, email, monthlyLimit);
+        transaction.Commit();
+        return isNew ? Find(email) : null;
+    }
+
+    public bool SetLimit(long id, long monthlyLimit)
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, "UPDATE accounts SET monthly_limit = $limit WHERE id = $id;", ("$limit", monthlyLimit), ("$id", id));
+        return command.ExecuteNonQuery() == 1;
+    }
+
+    /// <summary>Crée un lien de connexion. Le jeton n'est rendu qu'ici.</summary>
+    public string CreateLink(string email)
+    {
+        var token = NewToken();
+        using var connection = database.Open();
+        using var command = Command(connection, null, "INSERT INTO login_links (hash, email, expires_at) VALUES ($hash, $email, $expires);",
+            ("$hash", Hash(token)), ("$email", email), ("$expires", Seconds(clock.GetUtcNow() + LinkLifetime)));
+        command.ExecuteNonQuery();
+        return token;
+    }
+
+    /// <summary>Adresse d'un lien encore bon, sans le consommer : un antivirus ouvre les liens avant leur destinataire.</summary>
+    public string? PeekLink(string? token)
+    {
+        if (!IsToken(token))
+            return null;
+
+        using var connection = database.Open();
+        using var command = Command(connection, null, "SELECT email FROM login_links WHERE hash = $hash AND used_at IS NULL AND expires_at > $now;",
+            ("$hash", Hash(token!)), ("$now", Seconds(clock.GetUtcNow())));
+        return command.ExecuteScalar() as string;
+    }
+
+    /// <summary>
+    /// Consomme un lien et ouvre une session, d'un seul tenant : deux clics simultanés n'en ouvrent qu'une.
+    /// </summary>
+    /// <param name="token">Jeton du lien.</param>
+    /// <param name="canCreate">Vrai si les inscriptions sont ouvertes à cet instant.</param>
+    /// <returns>Le jeton de session, ou null.</returns>
+    public string? UseLink(string? token, bool canCreate)
+    {
+        if (!IsToken(token))
+            return null;
+
+        var now = clock.GetUtcNow();
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var use = Command(connection, transaction,
+            "UPDATE login_links SET used_at = $now WHERE hash = $hash AND used_at IS NULL AND expires_at > $now RETURNING email;",
+            ("$hash", Hash(token!)), ("$now", Seconds(now)));
+        if (use.ExecuteScalar() is not string email)
+            return null;
+
+        if (canCreate)
+            Insert(connection, transaction, email, DefaultMonthlyLimit);
+
+        var session = NewToken();
+        using var open = Command(connection, transaction,
+            "INSERT INTO sessions (hash, account_id, expires_at) SELECT $hash, id, $expires FROM accounts WHERE email = $email;",
+            ("$hash", Hash(session)), ("$email", email), ("$expires", Seconds(now + SessionLifetime)));
+        var isOpen = open.ExecuteNonQuery() == 1;
+        transaction.Commit();
+        return isOpen ? session : null;
+    }
+
+    public Account? FindBySession(string? session)
+    {
+        if (!IsToken(session))
+            return null;
+
+        using var connection = database.Open();
+        using var command = Command(connection, null, """
+            SELECT a.id, a.email, a.created_at, a.monthly_limit FROM sessions s JOIN accounts a ON a.id = s.account_id
+            WHERE s.hash = $hash AND s.expires_at > $now;
+            """, ("$hash", Hash(session!)), ("$now", Seconds(clock.GetUtcNow())));
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? Read(reader) : null;
+    }
+
+    public void EndSession(string session)
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, "DELETE FROM sessions WHERE hash = $hash;", ("$hash", Hash(session)));
+        command.ExecuteNonQuery();
+    }
+
+    /// <param name="accountId">Un compte, ou tous : après une restauration, les sessions fermées depuis la copie revivraient.</param>
+    public void EndSessions(long? accountId)
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, "DELETE FROM sessions WHERE $id IS NULL OR account_id = $id;", ("$id", (object?)accountId ?? DBNull.Value));
+        command.ExecuteNonQuery();
+        if (accountId == null)
+        {
+            command.CommandText = "DELETE FROM login_links;";
+            command.ExecuteNonQuery();
+        }
+    }
+
+    /// <summary>
+    /// Compte un appel, sans jamais dépasser la limite, même sous des appels simultanés. Une limite de 0 suspend le compte.
+    /// </summary>
+    public QuotaTake Take(long accountId, string month)
+    {
+        using var connection = database.Open();
+        using var take = Command(connection, null, """
+            INSERT INTO usage (account_id, month, calls) SELECT id, $month, 1 FROM accounts WHERE id = $id AND monthly_limit > 0
+            ON CONFLICT (account_id, month) DO UPDATE SET calls = calls + 1
+                WHERE calls < (SELECT monthly_limit FROM accounts WHERE id = $id)
+            RETURNING calls;
+            """, ("$id", accountId), ("$month", month));
+        var calls = take.ExecuteScalar();
+        using var limit = Command(connection, null, "SELECT monthly_limit FROM accounts WHERE id = $id;", ("$id", accountId));
+        return limit.ExecuteScalar() is long value ? new QuotaTake(true, calls as long?, value) : new QuotaTake(false, null, 0);
+    }
+
+    /// <summary>Rend un appel que le service n'a pas su traiter, au mois où il avait été pris.</summary>
+    public void GiveBack(long accountId, string month)
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, "UPDATE usage SET calls = calls - 1 WHERE account_id = $id AND month = $month AND calls > 0;",
+            ("$id", accountId), ("$month", month));
+        command.ExecuteNonQuery();
+    }
+
+    public long Calls(long accountId)
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, "SELECT calls FROM usage WHERE account_id = $id AND month = $month;",
+            ("$id", accountId), ("$month", Month(clock.GetUtcNow())));
+        return command.ExecuteScalar() as long? ?? 0;
+    }
+
+    /// <summary>
+    /// Supprime un compte, ses clés, ses sessions et ses liens. Le nombre d'appels du mois reste sous une empreinte
+    /// illisible : recréer son compte ne remet pas le compteur à zéro.
+    /// </summary>
+    public bool Delete(long id)
+    {
+        var account = Find(id);
+        if (account == null)
+            return false;
+
+        // Noté d'abord : si la base est un jour restaurée d'une copie, ce compte sera de nouveau supprimé
+        File.AppendAllText(DeletedPath, $"{account.Id} {account.CreatedAt}\n");
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        Remove(connection, transaction, account);
+        transaction.Commit();
+        return true;
+    }
+
+    /// <summary>Supprime de nouveau les comptes supprimés depuis la copie restaurée. Sans effet le reste du temps.</summary>
+    public int ReplayDeletions()
+    {
+        if (!File.Exists(DeletedPath))
+            return 0;
+
+        var deleted = File.ReadLines(DeletedPath).ToHashSet(StringComparer.Ordinal);
+        // La date évite de prendre un nouveau compte pour un ancien : après une restauration, un numéro peut resservir
+        var back = List().Select(item => item.Account).Where(account => deleted.Contains($"{account.Id} {account.CreatedAt}")).ToList();
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        foreach (var account in back)
+            Remove(connection, transaction, account);
+
+        transaction.Commit();
+        return back.Count;
+    }
+
+    /// <summary>Efface ce qui a expiré.</summary>
+    public void Clean()
+    {
+        var now = clock.GetUtcNow();
+        using var connection = database.Open();
+        using var command = Command(connection, null, """
+            DELETE FROM login_links WHERE expires_at <= $now;
+            DELETE FROM sessions WHERE expires_at <= $now;
+            DELETE FROM past_usage WHERE month < $month;
+            DELETE FROM usage WHERE month < $old;
+            """, ("$now", Seconds(now)), ("$month", Month(now)), ("$old", Month(now.AddMonths(-13))));
+        command.ExecuteNonQuery();
+    }
+
+    public static string Month(DateTimeOffset date) => date.UtcDateTime.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+    public static string NewToken() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(SecretBytes));
+
+    private static bool IsToken(string? text) => text?.Length == TokenLength;
+
+    private bool Insert(SqliteConnection connection, SqliteTransaction transaction, string email, long monthlyLimit)
+    {
+        var now = clock.GetUtcNow();
+        using var insert = Command(connection, transaction,
+            "INSERT INTO accounts (email, created_at, monthly_limit) VALUES ($email, $now, $limit) ON CONFLICT (email) DO NOTHING;",
+            ("$email", email), ("$now", ApiKeys.Text(now)), ("$limit", monthlyLimit));
+        if (insert.ExecuteNonQuery() == 0)
+            return false;
+
+        using var usage = Command(connection, transaction, """
+            INSERT INTO usage (account_id, month, calls)
+            SELECT a.id, p.month, p.calls FROM accounts a JOIN past_usage p ON p.email_hash = $hash AND p.month = $month WHERE a.email = $email;
+            """, ("$hash", EmailHash(email)), ("$month", Month(now)), ("$email", email));
+        usage.ExecuteNonQuery();
+        return true;
+    }
+
+    private void Remove(SqliteConnection connection, SqliteTransaction transaction, Account account)
+    {
+        using var command = Command(connection, transaction, """
+            INSERT INTO past_usage (email_hash, month, calls) SELECT $hash, month, calls FROM usage WHERE account_id = $id AND month = $month
+                ON CONFLICT (email_hash, month) DO UPDATE SET calls = MAX(calls, excluded.calls);
+            DELETE FROM api_keys WHERE account_id = $id;
+            DELETE FROM login_links WHERE email = $email;
+            DELETE FROM accounts WHERE id = $id;
+            """, ("$hash", EmailHash(account.Email)), ("$id", account.Id), ("$email", account.Email), ("$month", Month(clock.GetUtcNow())));
+        command.ExecuteNonQuery();
+    }
+
+    // Le secret est hors de la base, donc hors des copies : l'empreinte ne permet pas de retrouver une adresse en les essayant
+    private byte[] EmailHash(string email)
+    {
+        var path = Path.Combine(database.DirectoryPath, "empreintes.key");
+        if (!File.Exists(path))
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+            try
+            {
+                using var file = new FileStream(path, options);
+                file.Write(RandomNumberGenerator.GetBytes(SecretBytes));
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                // Un autre appel vient de le créer
+            }
+        }
+
+        return HMACSHA256.HashData(File.ReadAllBytes(path), Encoding.UTF8.GetBytes(email));
+    }
+
+    private Account? FindBy(string condition, object value)
+    {
+        using var connection = database.Open();
+        using var command = Command(connection, null, $"SELECT id, email, created_at, monthly_limit FROM accounts WHERE {condition};", ("$value", value));
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? Read(reader) : null;
+    }
+
+    private static Account Read(SqliteDataReader reader) => new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetInt64(3));
+
+    private static byte[] Hash(string token) => SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+    private static long Seconds(DateTimeOffset date) => date.ToUnixTimeSeconds();
+
+    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction, string sql, params (string Name, object Value)[] values)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        foreach (var (name, value) in values)
+            command.Parameters.AddWithValue(name, value);
+
+        return command;
+    }
+}

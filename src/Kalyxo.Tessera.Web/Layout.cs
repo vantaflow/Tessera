@@ -5,7 +5,7 @@ using System.Text;
 namespace Kalyxo.Tessera.Web;
 
 /// <summary>Rubrique du menu.</summary>
-public enum Section { Services, Documentation, Library, Status }
+public enum Section { Services, Documentation, Library, Status, Account }
 
 /// <param name="French">Page en français, sinon en anglais.</param>
 /// <param name="Section">Rubrique en cours dans le menu.</param>
@@ -29,13 +29,15 @@ public static class Layout
 
     // Seule la feuille de style de la page est permise, par son empreinte
     private static readonly string SecurityPolicy =
-        "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; style-src 'sha256-"
-        + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Style))) + "'";
+        "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; style-src 'sha256-"
+        + Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(Style))) + "'; form-action ";
 
     /// <summary>Page servie par l'API : la feuille de style est dans la page, sans aucune autre ressource.</summary>
-    public static IResult Html(HttpContext context, PageHead head, string body, int status = StatusCodes.Status200OK)
+    public static IResult Html(HttpContext context, PageHead head, string body, int status = StatusCodes.Status200OK, bool hasForms = false)
     {
-        context.Response.Headers.ContentSecurityPolicy = SecurityPolicy;
+        context.Response.Headers.ContentSecurityPolicy = SecurityPolicy + (hasForms ? "'self'" : "'none'");
+        // « no-referrer » ferait envoyer « Origin: null » aux formulaires, donc refuser chacun d'eux
+        context.Response.Headers["Referrer-Policy"] = "same-origin";
         context.Response.Headers.XContentTypeOptions = "nosniff";
         context.Response.Headers.Vary = "Accept, Accept-Language";
         return Results.Content(Render(head, "<style>" + Style + "</style>", body), "text/html; charset=utf-8", Encoding.UTF8, status);
@@ -67,13 +69,15 @@ public static class Layout
         foreach (var (section, label, url) in menu)
             html.Append(Link(url, label, section == head.Section ? " aria-current=\"page\"" : ""));
 
+        var isAccount = head.Section == Section.Account;
         html.Append("</nav><div class=\"lang\">")
+            .Append(Link($"{Api}/compte?lang={lang}", french ? "Mon compte" : "My account", " class=\"mine\"" + (isAccount ? " aria-current=\"page\"" : "")))
             .Append(Link(head.FrenchUrl, "FR", " lang=\"fr\" aria-label=\"Français\"" + (french ? " aria-current=\"true\"" : "")))
             .Append(Link(head.EnglishUrl, "EN", " lang=\"en\" aria-label=\"English\"" + (french ? "" : " aria-current=\"true\"")))
             .Append("</div></div></header>").Append(body).Append("<footer class=\"foot\"><div class=\"w\"><span>")
             .Append(french ? "Tessera, un service Kalyxo" : "Tessera, a Kalyxo service").Append("</span>")
             .Append(Link(Brand, "kalyxo.cc")).Append(Link(menu[3].Url, french ? "État du service" : "Service status"))
-            .Append(Link("mailto:" + Mail, Mail)).Append("</div></footer></body></html>");
+            .Append(Link($"{Api}/compte/donnees?lang={lang}", french ? "Vos données" : "Your data")).Append(Link("mailto:" + Mail, Mail)).Append("</div></footer></body></html>");
         return html.ToString();
     }
 

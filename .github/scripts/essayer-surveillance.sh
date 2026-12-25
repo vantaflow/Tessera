@@ -18,6 +18,7 @@ case "$1" in
   copy) [ -n "${PANNE:-}" ] || cp "$2/$nom" "$LOIN/" ;;
   cryptcheck) [ -n "${PANNE:-}" ] || cmp -s "$2/$nom" "$LOIN/$nom" ;;
   lsf) ls "$LOIN" ;;
+  delete) echo "$*" >> "$LOIN/../effacements" ;;
   deletefile) rm "$LOIN/$(basename "$2")" ;;
 esac
 FIN
@@ -41,6 +42,7 @@ non() { if "$@"; then return 1; fi; }
 alertes() { wc -l < "$ALERTES" | tr -d ' '; }
 
 verifier "sans copie, c'est un échec" non envoyer
+verifier "les copies de plus de 30 jours partent quand même" grep -q "min-age 30d" "$essai/effacements"
 echo un > "$essai/donnees/copies/comptes-20200101T000000Z-1.db"
 touch -t 202001010000 "$essai/donnees/copies/comptes-20200101T000000Z-1.db"
 verifier "une vieille copie est refusée" non envoyer

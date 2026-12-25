@@ -1,4 +1,5 @@
 using System.Globalization;
+using Kalyxo.Tessera.Web.Accounts;
 using Microsoft.Data.Sqlite;
 
 namespace Kalyxo.Tessera.Web;
@@ -8,7 +9,7 @@ namespace Kalyxo.Tessera.Web;
 /// </summary>
 public static class KeyCommands
 {
-    private const string Usage = "Usage : tessera keys create <nom> | list | revoke <numéro>";
+    private const string Usage = "Usage : tessera keys create <nom> | list | revoke <numéro>\n        tessera " + AccountCommands.Usage;
     private const int MaxNameLength = 80;
 
     /// <param name="args">Arguments, « keys » compris.</param>
@@ -24,14 +25,18 @@ public static class KeyCommands
         if (isPrivileged)
             return Fail(error, "À lancer sous l'utilisateur du service : sudo -u tessera …");
 
-        if (args is not ["keys", ..])
+        if (args is not ["keys" or "accounts", ..])
             return Fail(error, Usage);
 
         try
         {
             var database = new Database(options.DataDirectory);
             database.Initialize();
-            return Execute(args, new ApiKeys(database), output, error);
+            if (args[0] == "keys")
+                return Execute(args, new ApiKeys(database), output, error);
+
+            var problem = AccountCommands.Execute(args, new AccountStore(database, TimeProvider.System), options, output);
+            return problem == null ? 0 : Fail(error, problem);
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException or IOException or SqliteException)
         {
@@ -52,7 +57,7 @@ public static class KeyCommands
                 foreach (var key in keys.List())
                 {
                     var state = key.RevokedAt == null ? "active" : "révoquée le " + key.RevokedAt;
-                    output.WriteLine($"{key.Id}\t{key.Prefix}…\t{key.Name}\tcréée le {key.CreatedAt}\t{state}");
+                    output.WriteLine($"{key.Id}\t{key.Prefix}…\t{key.Name}\t{(key.AccountId is { } account ? "compte " + account : "interne")}\tcréée le {key.CreatedAt}\t{state}");
                 }
 
                 return 0;

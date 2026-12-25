@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
+using Kalyxo.Tessera.Web.Accounts;
 using Kalyxo.Tessera.Web.Endpoints;
 
 namespace Kalyxo.Tessera.Web;
@@ -61,22 +62,30 @@ public static class TesseraApp
         database.Initialize();
         builder.Services.AddSingleton(database);
         builder.Services.AddSingleton<ApiKeys>();
+        builder.Services.AddSingleton(options);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddAccounts();
         configure?.Invoke(builder);
 
         var app = builder.Build();
+        app.Services.GetRequiredService<AccountStore>().ReplayDeletions();
         app.UseRequestLog();
+        app.UseQuotaRefund();
         app.UseExceptionHandler(new ExceptionHandlerOptions { ExceptionHandler = Problems.WriteException });
-        app.UseStatusCodePages(pages => Problems.FromStatus(pages.HttpContext.Response.StatusCode).ExecuteAsync(pages.HttpContext));
+        app.UseStatusCodePages(pages => Problems.FromStatusFor(pages.HttpContext, pages.HttpContext.Response.StatusCode).ExecuteAsync(pages.HttpContext));
 
         app.UseRouting();
         app.UseApiKeys();
         app.UseRateLimiter();
         app.UseUtf8Only();
+        app.UseQuota();
+        app.UseAccountForms();
 
         app.MapGet("/", () => Results.Redirect("/docs")).ExcludeFromDescription();
         app.MapGet("/health", Health).ExcludeFromDescription();
         app.MapOpenApiDocument();
         app.MapDocsPage();
+        app.MapAccounts();
         var api = app.MapGroup("/v1");
         api.MapValidation();
         api.MapReference();

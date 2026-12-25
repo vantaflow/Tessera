@@ -1,12 +1,17 @@
 # Bloc à ajouter au Caddyfile. Pas de directive « log » : pas de journal d'accès.
-# Caddy note tout de même ses propres erreurs (502 pendant un redémarrage), avec l'adresse IP de l'appelant.
+# Caddy note tout de même ses propres erreurs (502 pendant une panne), avec l'adresse IP de l'appelant. Importer aussi
+# caddy-journal.caddy dans les options globales : il en retire les jetons de connexion.
 api.kalyxo.cc {
 	encode gzip
 	header Strict-Transport-Security "max-age=31536000"
 	request_body {
 		max_size 64KB
 	}
-	reverse_proxy 127.0.0.1:8800
+	# Un redémarrage dure moins de 8 secondes : les appels attendent au lieu d'échouer
+	reverse_proxy 127.0.0.1:8800 {
+		lb_try_duration 8s
+		lb_try_interval 250ms
+	}
 	# API arrêtée ou en redémarrage : une page pour un navigateur, l'erreur habituelle en JSON pour un programme
 	handle_errors {
 		@page {

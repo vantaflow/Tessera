@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed `EmvCodes.Currencies`, a partial copy: use `Currencies`.
 
 ### Added
+- Client accounts: sign-in by email link, self-service keys, monthly quota (`429 quota_exceeded`, `Quota-*`
+  headers). Keys created on the server stay without quota.
 - Website in French and English: home page, API documentation, .NET reference sorted by subject, service status.
 - `Kalyxo.Tessera.Web`: the HTTP API of Tessera (validation, countries and currencies, phone numbers,
   payment QR codes, amounts, dates), protected by access keys.

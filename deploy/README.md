@@ -9,6 +9,7 @@ Le service tourne sur le serveur, derrière Caddy, sous l'utilisateur `tessera`.
 | Revenir à la version précédente | `deploy/deployer.sh --retour` |
 | Publier le site (`kalyxo.cc/tessera`) | `deploy/publier-site.sh` |
 | Créer une clé | `ssh vps sudo -u tessera /opt/tessera/current/tessera keys create <nom>` |
+| Comptes des clients | même commande avec `accounts list`, `accounts create <e-mail>`, `accounts set-limit <n°> <appels>`, `accounts link <n°>`, `accounts delete <n°>` |
 | Lister, révoquer | même commande avec `keys list`, `keys revoke <numéro>` |
 | Lire les journaux | `ssh vps sudo journalctl -u tessera` |
 
@@ -31,6 +32,21 @@ relever `global.json`, puis déployer.
    `systemctl enable tessera tessera-copie.timer`.
 4. `deploy/deployer.sh`, puis `systemctl start tessera-copie.timer`.
 5. Ajouter `Caddyfile.tessera` au Caddyfile, après copie ; `caddy validate`, puis `systemctl reload caddy`.
+
+## Espace client
+
+Les liens de connexion partent par Resend. Poser à la main `/etc/tessera/service.env` (root, 0600), puis redémarrer :
+
+```
+RESEND_API_KEY=…
+# Laisser n'importe qui créer un compte :
+# TESSERA_INSCRIPTIONS=ouvertes
+```
+
+Le suivi des clics doit être désactivé chez Resend : il ferait passer chaque lien de connexion par leurs serveurs.
+Importer `caddy-journal.caddy` dans les options globales de Caddy, pour qu'aucun lien ne reste dans son journal.
+
+Un retour à une version sans espace client laisse marcher les clés des clients, mais sans quota : ne pas y rester plus d'une journée.
 
 ## Copie hors du serveur et alertes
 
